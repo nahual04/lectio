@@ -12,8 +12,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/fonts.css?v=9">
-  <link rel="stylesheet" href="css/styles.css?v=9">
+  <style>html,body{background:#F7F5EE;margin:0}html.dk,html.dk body{background:#101015}</style>
+  <script>try{if(JSON.parse(localStorage.getItem('lectio.v1')||'{}').settings?.dark){document.documentElement.classList.add('dk');document.querySelector('meta[name=theme-color]').content='#101015'}}catch(e){}</script>
+  <link rel="stylesheet" href="css/fonts.css?v=10">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 <body data-view="splash">
   <main id="view" class="app"></main>
@@ -21,6 +23,6 @@
   <nav id="nav" hidden></nav>
   <div id="toasts" aria-live="polite"></div>
   <input type="file" id="file-pdf" accept=".pdf,.docx,.xlsx,.xls,.xlsm,.ods,.csv,.tsv,.pptx,.odt,.odp,.epub,.txt,.md,.markdown,.rtf,.html,.htm,.xhtml,.json,image/*,application/pdf" multiple hidden>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
