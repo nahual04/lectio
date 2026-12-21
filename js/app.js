@@ -1,7 +1,7 @@
-import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=8';
-import { owl, owlFace } from './owl.js?v=8';
-import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=8';
-import { SAMPLES } from './samples.js?v=8';
+import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=9';
+import { owl, owlFace } from './owl.js?v=9';
+import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=9';
+import { SAMPLES } from './samples.js?v=9';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -176,20 +176,22 @@ const TYPES = {
 };
 const tinfo = (t) => { const [label, short, ic] = TYPES[t] || TYPES.text; return { label, short, ic: IC[ic] || IC.text }; };
 
-// ---------- librerías bajo demanda
+// ---------- librerías bajo demanda (incluidas en la app, carpeta vendor/, para que funcionen sin conexión)
+const vendor = (p) => new URL('vendor/' + p, document.baseURI).href;
+const OFFLINE_MSG = 'Sin conexión: esta herramienta aún no está guardada en tu dispositivo. Conéctate una vez para prepararla.';
 const libs = {};
 function loadScript(src, global) {
   libs[src] ??= new Promise((ok, ko) => {
     if (window[global]) return ok(window[global]);
     const sc = document.createElement('script');
-    sc.src = src; sc.onload = () => ok(window[global]); sc.onerror = () => { delete libs[src]; ko(new Error('No se pudo cargar un componente. Revisa tu conexión.')); };
+    sc.src = src; sc.onload = () => ok(window[global]); sc.onerror = () => { delete libs[src]; ko(new Error(OFFLINE_MSG)); };
     document.head.append(sc);
   });
   return libs[src];
 }
-const loadJSZip = () => loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip');
-const loadXLSX = () => loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
-const loadMammoth = () => loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js', 'mammoth');
+const loadJSZip = () => loadScript(vendor('jszip.min.js'), 'JSZip');
+const loadXLSX = () => loadScript(vendor('xlsx.full.min.js'), 'XLSX');
+const loadMammoth = () => loadScript(vendor('mammoth.browser.min.js'), 'mammoth');
 
 // ---------- utilidades de extracción: párrafos + imágenes en orden
 const BLOCK_TXT = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,figcaption,dt,dd,td,th,caption';
@@ -220,22 +222,76 @@ const blobImage = async (b) => (b && b.size > 2500 ? { blob: b } : null);
 let pdfjs;
 async function loadPdfjs() {
   if (!pdfjs) {
-    pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    try { pdfjs = await import(vendor('pdfjs/pdf.min.mjs')); } catch { throw new Error(OFFLINE_MSG); }
+    pdfjs.GlobalWorkerOptions.workerSrc = vendor('pdfjs/pdf.worker.min.mjs');
   }
   return pdfjs;
 }
+
+// ---------- modo sin conexión
+const LIBS_CACHE = 'lectio-libs-1';
+const simdOk = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } })();
+const OFFLINE_FILES = [
+  ['pdfjs/pdf.min.mjs', 353], ['pdfjs/pdf.worker.min.mjs', 1376], ['jszip.min.js', 98], ['xlsx.full.min.js', 882], ['mammoth.browser.min.js', 642],
+  ['tesseract/tesseract.min.js', 67], ['tesseract/worker.min.js', 124], [`tesseract/core/tesseract-core${simdOk ? '-simd' : ''}-lstm.wasm.js`, 3939],
+  ['tesseract/lang/spa.traineddata.gz', 2100], ['tesseract/lang/eng.traineddata.gz', 2953],
+];
+const OFFLINE_MB = Math.round(OFFLINE_FILES.reduce((a, [, kb]) => a + kb, 0) / 1024);
+const offline = { status: 'idle', pct: 0, listeners: new Set() };
+const offlineEmit = () => offline.listeners.forEach((fn) => { try { fn(); } catch {} });
+async function offlineCheck() {
+  if (!('caches' in window)) return (offline.status = 'unsupported');
+  const c = await caches.open(LIBS_CACHE);
+  const have = await Promise.all(OFFLINE_FILES.map(([f]) => c.match(vendor(f))));
+  offline.pct = Math.round((have.filter(Boolean).length / OFFLINE_FILES.length) * 100);
+  if (offline.status !== 'loading') offline.status = have.every(Boolean) ? 'ready' : 'partial';
+  offlineEmit();
+  return offline.status;
+}
+async function prepareOffline() {
+  if (!('caches' in window) || offline.status === 'loading') return;
+  if (!navigator.onLine) { await offlineCheck(); return; }
+  offline.status = 'loading'; offlineEmit();
+  const c = await caches.open(LIBS_CACHE);
+  const total = OFFLINE_FILES.reduce((a, [, kb]) => a + kb, 0);
+  let done = 0, failed = false;
+  for (const [f, kb] of OFFLINE_FILES) {
+    const url = vendor(f);
+    if (!(await c.match(url))) {
+      try { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw 0; await c.put(url, r); } catch { failed = true; }
+    }
+    done += kb; offline.pct = Math.round((done / total) * 100); offlineEmit();
+  }
+  offline.status = failed ? 'partial' : 'ready';
+  offlineEmit();
+}
+// avisos de conexión
+function onNet() {
+  document.body.classList.toggle('is-offline', !navigator.onLine);
+  if (!navigator.onLine) toast('📴 Sin conexión. Puedes seguir leyendo: Lectio funciona sin internet.', 3800);
+  else { toast('📶 Conexión recuperada', 1800); if (offline.status !== 'ready') prepareOffline(); }
+}
+addEventListener('online', onNet);
+addEventListener('offline', onNet);
 
 // ---------- OCR (texto dentro de imágenes)
 let ocrWorker = null;
 async function getOcr(onProgress) {
   // (preprocesado y parámetros afinados para texto en español e inglés)
   if (!window.Tesseract) {
-    await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('No se pudo cargar el lector de imágenes. Revisa tu conexión.')); document.head.append(sc); });
+    await loadScript(vendor('tesseract/tesseract.min.js'), 'Tesseract');
   }
   if (!ocrWorker) {
     onProgress?.('Preparando el lector de imágenes…');
-    ocrWorker = await Tesseract.createWorker(['spa', 'eng'], 1, { logger: (m) => { if (m.status === 'recognizing text') ocrWorker?._onp?.(m.progress); } });
+    try {
+      ocrWorker = await Tesseract.createWorker(['spa', 'eng'], 1, {
+        workerPath: vendor('tesseract/worker.min.js'),
+        corePath: vendor('tesseract/core'),
+        langPath: vendor('tesseract/lang'),
+        workerBlobURL: false,
+        logger: (m) => { if (m.status === 'recognizing text') ocrWorker?._onp?.(m.progress); },
+      });
+    } catch (e) { ocrWorker = null; throw new Error(navigator.onLine ? 'No se pudo preparar el lector de imágenes.' : OFFLINE_MSG); }
     try { await ocrWorker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300', tessedit_pageseg_mode: '3' }); } catch {}
   }
   return ocrWorker;
@@ -671,8 +727,19 @@ async function filterRemoteImages(images) {
     i.onerror = () => { clearTimeout(t); res(false); };
     i.src = im.src;
   })));
-  return images.filter((_, k) => ok[k]);
+  const kept = images.filter((_, k) => ok[k]);
+  // se guardan dentro del documento (si el sitio lo permite) para verlas sin conexión
+  return Promise.all(kept.map(async (im) => {
+    if (!im.src) return im;
+    try {
+      const r = await timeoutFetch(im.src, 8000);
+      const b = r.ok ? await r.blob() : null;
+      if (b && /^image\//.test(b.type) && b.size > 2500 && b.size < 4e6) return { at: im.at, alt: im.alt, blob: b };
+    } catch {}
+    return im;
+  }));
 }
+const timeoutFetch = (u, ms) => { const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms); return fetch(u, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ac.signal }).finally(() => clearTimeout(t)); };
 
 // markdown → párrafos + imágenes (en orden)
 function mdToBlocks(md, base = '', minWords = 4) {
@@ -744,6 +811,7 @@ function addLinkSheet(folderId) {
     onMount(s, close) {
       s.querySelector('[data-form]').onsubmit = async (e) => {
         e.preventDefault();
+        if (!navigator.onLine) { toast('📴 Para añadir un enlace necesitas conexión. Subir archivos y leer funciona sin internet.', 4200); return; }
         const f = new FormData(e.target);
         let url = String(f.get('url')).trim();
         if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
@@ -863,7 +931,7 @@ async function lookup(word, lang = 'es') {
     if (!res && fn === lookupEs && w !== word) try { res = await fn(word); } catch {}
     if (res) break;
   }
-  cache.set(key, res);
+  if (res || navigator.onLine) cache.set(key, res); // sin conexión no recordamos el fallo
   return res;
 }
 
@@ -944,6 +1012,8 @@ function wordSheet(rawWord, { lang: lang0 = 'es', doc, context, onReadFrom } = {
       if (res) {
         s.querySelector('[data-phon]').textContent = [res.phonetic, res.pos].filter(Boolean).join(' · ');
         body.innerHTML = `<ol class="defs">${res.defs.map((d, i) => `<li class="rise" style="--i:${i}">${d.pos && i && d.pos !== res.defs[i - 1].pos ? `<em>${esc(d.pos)}</em> ` : ''}${esc(d.d)}${d.ex ? `<span class="ex">${esc(d.ex)}</span>` : ''}</li>`).join('')}</ol><small class="src">Fuente: ${res.src}</small>`;
+      } else if (!navigator.onLine) {
+        body.innerHTML = `<p class="sh-text">📴 Sin conexión no podemos buscar el significado de “${esc(word)}”. Guárdala y búscala cuando vuelvas a tener internet; las palabras que ya consultaste sí funcionan sin conexión.</p>`;
       } else {
         body.innerHTML = `<p class="sh-text">No encontramos una definición para “${esc(word)}”. Puedes guardarla igualmente o buscarla en <a href="https://dle.rae.es/${encodeURIComponent(word.toLowerCase())}" target="_blank" rel="noopener">el diccionario de la RAE</a>.</p>`;
       }
@@ -985,7 +1055,9 @@ function pickVoice(lang) {
   if (!voices.length) loadVoices();
   const pref = state.settings.voices[lang];
   const list = voicesFor(lang);
-  return list.find((v) => v.name === pref) || list.find((v) => voiceRank(v) === 0) || list.find((v) => v.localService) || list[0] || null;
+  const usable = navigator.onLine ? list : list.filter((v) => v.localService);
+  const pool = usable.length ? usable : list;
+  return pool.find((v) => v.name === pref) || pool.find((v) => voiceRank(v) === 0) || pool.find((v) => v.localService) || pool[0] || null;
 }
 
 // ============================================================ router
@@ -1422,7 +1494,7 @@ async function renderReader(id) {
 
   function updateMeta() {
     const p = Math.round((cur / Math.max(1, words.length - 1)) * 100);
-    const pgName = srcPaged && doc.type === 'sheet' ? 'HOJA' : srcPaged && doc.type === 'slides' ? 'DIAP' : srcPaged && doc.type === 'image' ? 'IMAGEN' : 'PÁG';
+    const pgName = srcPaged && doc.type === 'sheet' ? 'HOJA' : srcPaged && doc.type === 'slides' ? 'DIAP' : 'PÁG';
     $('[data-meta]').textContent = `${tinfo(doc.type).label.toUpperCase()} · ${layout() === 'book' ? `${pgName} ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
     $('[data-pc]').textContent = (doc.done && cur === 0 ? 100 : p) + '%';
     const mins = Math.max(0, Math.round((words.length - cur) / (165 * state.settings.rate)));
@@ -1859,7 +1931,7 @@ function voiceSheet(lang, after) {
     <p class="sh-text">Toca una voz para escucharla. La lectura sigue en pausa hasta que elijas.</p>
     <label class="lbl">Tono</label>
     <div class="tones">${TONES.map(([v, l]) => `<button class="${v === pitch ? 'on' : ''}" data-tone="${v}">${l}</button>`).join('')}</div>
-    <div class="voice-list scroll-y">${list.length ? order.map((r) => `<div class="voice-group"><b class="vg-h">${label(r)[0]} ${label(r)[1]} <em>${groups.get(r).length}</em></b>${groups.get(r).map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><span><b>${esc(clean(v.name))}</b><small>${v.lang}${v.localService ? ' · sin conexión' : ' · en línea'}${curV?.name === v.name ? ' · actual' : ''}</small></span><i class="v-play">${IC.speaker}</i></button>`).join('')}</div>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}
+    <div class="voice-list scroll-y">${list.length ? order.map((r) => `<div class="voice-group"><b class="vg-h">${label(r)[0]} ${label(r)[1]} <em>${groups.get(r).length}</em></b>${groups.get(r).map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}${!navigator.onLine && !v.localService ? ' needs-net' : ''}" data-v="${esc(v.name)}"><span><b>${esc(clean(v.name))}</b><small>${v.lang}${v.localService ? ' · sin conexión' : ' · en línea'}${curV?.name === v.name ? ' · actual' : ''}</small></span><i class="v-play">${IC.speaker}</i></button>`).join('')}</div>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}
       <details class="voice-help"><summary>¿Quieres más voces?</summary><p>${voiceHelp()}</p><p>Después de instalarlas, vuelve a abrir Lectio y aparecerán aquí.</p></details>
     </div>
     <div class="voice-foot"><button class="btn primary block" data-use>Usar esta voz</button></div>`, {
@@ -1875,6 +1947,7 @@ function voiceSheet(lang, after) {
         sample();
       }));
       $$('[data-v]', s).forEach((b) => (b.onclick = () => {
+        if (b.classList.contains('needs-net')) { toast('📴 Esta voz necesita conexión. Elige una marcada «sin conexión».', 3200); return; }
         pick = b.dataset.v;
         $$('[data-v]', s).forEach((x) => x.classList.toggle('on', x === b));
         sync(); sample();
@@ -2060,6 +2133,11 @@ function renderProfile() {
       <button class="set" data-text><span>Texto del lector</span><small>${state.settings.fontSize}px · ${{ light: 'Claro', sepia: 'Sepia', dark: 'Noche' }[state.settings.theme]}</small></button>
     </div>
     <div class="card settings rise" style="--i:4">
+      <h3>Sin conexión</h3>
+      <p class="set-note">Lectio guarda en tu dispositivo todo lo necesario para leer, subir archivos (PDF, Word, Excel, imágenes…) y escuchar sin internet. Solo añadir enlaces, buscar palabras nuevas y las voces «en línea» necesitan conexión.</p>
+      <button class="set" data-offline><span>${IC.download} Preparar uso sin conexión</span><small data-off-st></small></button>
+    </div>
+    <div class="card settings rise" style="--i:5">
       <h3>Respaldo</h3>
       <p class="set-note">Guarda una copia de tus documentos, palabras, estadísticas y medallas, o restáurala en otro dispositivo.</p>
       <button class="set" data-export><span>${IC.download} Exportar backup</span><small>.json</small></button>
@@ -2078,6 +2156,16 @@ function renderProfile() {
     e.currentTarget.setAttribute('aria-checked', state.settings.dark);
     e.currentTarget.querySelector('.switch').classList.toggle('on', state.settings.dark);
   };
+  const offBtn = $('[data-offline]'), offSt = $('[data-off-st]');
+  const paintOff = () => {
+    if (!offSt.isConnected) { offline.listeners.delete(paintOff); return; }
+    const st = offline.status;
+    offSt.textContent = st === 'ready' ? '✓ Listo' : st === 'loading' ? `Descargando… ${offline.pct}%` : st === 'unsupported' ? 'No disponible en este navegador' : !navigator.onLine ? 'Conéctate para prepararlo' : `Descargar · ${OFFLINE_MB} MB`;
+    offBtn.classList.toggle('ok', st === 'ready');
+  };
+  offline.listeners.add(paintOff);
+  paintOff(); offlineCheck();
+  offBtn.onclick = () => { if (offline.status === 'ready') toast('✓ Lectio ya está lista para usarse sin internet.', 2400); else if (!navigator.onLine) toast('📴 Conéctate a internet una vez para preparar el modo sin conexión.', 3200); else prepareOffline(); };
   $('[data-export]').onclick = exportBackup;
   $('[data-import]').onclick = importBackup;
   $('[data-voice-es]').onclick = () => voiceSheet('es', renderProfile);
@@ -2191,4 +2279,12 @@ route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // prepara el modo sin conexión en segundo plano (no si el usuario activó el ahorro de datos)
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+  setTimeout(() => idle(async () => {
+    try { await navigator.storage?.persist?.(); } catch {}
+    const st = await offlineCheck();
+    if (st !== 'ready' && navigator.onLine && !navigator.connection?.saveData) prepareOffline();
+  }), 4000);
 }
+if (!navigator.onLine) document.body.classList.add('is-offline');
