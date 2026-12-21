@@ -942,3 +942,7 @@ html, body { touch-action: manipulation; }
 /* páginas iguales al original: la página puede desplazarse si es larga */
 .reader.src-paged .rd-pager { position: sticky; bottom: calc(var(--plh, 150px) + 18px + var(--safe-b)); z-index: 5; background: linear-gradient(transparent, var(--bg) 40%); padding: 18px 0 6px; margin: 0; }
 @media (min-width: 1024px) { .reader.src-paged .rd-pager { bottom: calc(var(--plh, 150px) + 22px); } }
+
+/* ================================================================ v10 · sin conexión */
+.voice.needs-net { opacity: .45; }
+.set[data-offline].ok small { color: #22A765; font-weight: 700; }
