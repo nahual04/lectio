@@ -489,7 +489,8 @@ async function route() {
 }
 
 function renderSide(name) {
-  const side = $('#side');
+  let side = $('#side');
+  if (!side) { side = document.createElement('aside'); side.id = 'side'; side.setAttribute('aria-label', 'Navegación principal'); $('#nav').before(side); }
   side.hidden = name === 'splash';
   document.body.classList.toggle('has-side', name !== 'splash');
   if (side.hidden) return;
