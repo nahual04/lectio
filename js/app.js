@@ -1,7 +1,7 @@
-import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=9';
-import { owl, owlFace } from './owl.js?v=9';
-import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=9';
-import { SAMPLES } from './samples.js?v=9';
+import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=10';
+import { owl, owlFace } from './owl.js?v=10';
+import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=10';
+import { SAMPLES } from './samples.js?v=10';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -2133,11 +2133,6 @@ function renderProfile() {
       <button class="set" data-text><span>Texto del lector</span><small>${state.settings.fontSize}px · ${{ light: 'Claro', sepia: 'Sepia', dark: 'Noche' }[state.settings.theme]}</small></button>
     </div>
     <div class="card settings rise" style="--i:4">
-      <h3>Sin conexión</h3>
-      <p class="set-note">Lectio guarda en tu dispositivo todo lo necesario para leer, subir archivos (PDF, Word, Excel, imágenes…) y escuchar sin internet. Solo añadir enlaces, buscar palabras nuevas y las voces «en línea» necesitan conexión.</p>
-      <button class="set" data-offline><span>${IC.download} Preparar uso sin conexión</span><small data-off-st></small></button>
-    </div>
-    <div class="card settings rise" style="--i:5">
       <h3>Respaldo</h3>
       <p class="set-note">Guarda una copia de tus documentos, palabras, estadísticas y medallas, o restáurala en otro dispositivo.</p>
       <button class="set" data-export><span>${IC.download} Exportar backup</span><small>.json</small></button>
@@ -2156,16 +2151,6 @@ function renderProfile() {
     e.currentTarget.setAttribute('aria-checked', state.settings.dark);
     e.currentTarget.querySelector('.switch').classList.toggle('on', state.settings.dark);
   };
-  const offBtn = $('[data-offline]'), offSt = $('[data-off-st]');
-  const paintOff = () => {
-    if (!offSt.isConnected) { offline.listeners.delete(paintOff); return; }
-    const st = offline.status;
-    offSt.textContent = st === 'ready' ? '✓ Listo' : st === 'loading' ? `Descargando… ${offline.pct}%` : st === 'unsupported' ? 'No disponible en este navegador' : !navigator.onLine ? 'Conéctate para prepararlo' : `Descargar · ${OFFLINE_MB} MB`;
-    offBtn.classList.toggle('ok', st === 'ready');
-  };
-  offline.listeners.add(paintOff);
-  paintOff(); offlineCheck();
-  offBtn.onclick = () => { if (offline.status === 'ready') toast('✓ Lectio ya está lista para usarse sin internet.', 2400); else if (!navigator.onLine) toast('📴 Conéctate a internet una vez para preparar el modo sin conexión.', 3200); else prepareOffline(); };
   $('[data-export]').onclick = exportBackup;
   $('[data-import]').onclick = importBackup;
   $('[data-voice-es]').onclick = () => voiceSheet('es', renderProfile);
@@ -2187,6 +2172,14 @@ function applyDark() {
 }
 
 async function exportBackup() {
+  const name = `lectio-backup-${dayKey()}.json`;
+  const touch = matchMedia('(pointer:coarse)').matches;
+  // escritorio: elegir dónde guardar antes de preparar el archivo (necesita el clic del usuario)
+  let handle = null;
+  if (window.showSaveFilePicker && !touch) {
+    try { handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Backup de Lectio', accept: { 'application/json': ['.json'] } }] }); }
+    catch (e) { if (e.name === 'AbortError') return; handle = null; }
+  }
   const contents = {};
   const toData = (b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
   for (const d of state.docs) {
@@ -2196,12 +2189,33 @@ async function exportBackup() {
   }
   const data = { app: 'lectio', version: 1, exportedAt: new Date().toISOString(), state, contents };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const done = () => toast('💾 Backup guardado');
+  if (handle) {
+    try { const w = await handle.createWritable(); await w.write(blob); await w.close(); done(); }
+    catch { toast('No se pudo guardar el backup. Inténtalo de nuevo.'); }
+    return;
+  }
+  // teléfono: menú para compartir («Guardar en Archivos», Drive…); el aviso sale solo si se guardó
+  const file = new File([blob], name, { type: 'application/json' });
+  if (touch && navigator.canShare?.({ files: [file] })) {
+    const share = async () => {
+      try { await navigator.share({ files: [file], title: 'Backup de Lectio' }); done(); return true; }
+      catch (e) { if (e.name === 'AbortError') return true; if (e.name === 'NotAllowedError') return false; throw e; }
+    };
+    try {
+      if (await share()) return;
+      // el navegador pide un toque nuevo después de preparar el archivo
+      if (await confirmSheet('Backup listo', 'Tu copia está preparada. Elige dónde guardarla.', 'Guardar')) await share();
+      return;
+    } catch {}
+  }
+  // otros navegadores: el archivo se guarda directo en Descargas
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `lectio-backup-${dayKey()}.json`;
+  a.download = name;
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('💾 Backup exportado');
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  setTimeout(() => toast('💾 Backup guardado en Descargas'), 700);
 }
 
 function importBackup() {
@@ -2279,12 +2293,12 @@ route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
-  // prepara el modo sin conexión en segundo plano (no si el usuario activó el ahorro de datos)
+  // prepara el modo sin conexión en segundo plano
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
   setTimeout(() => idle(async () => {
     try { await navigator.storage?.persist?.(); } catch {}
     const st = await offlineCheck();
-    if (st !== 'ready' && navigator.onLine && !navigator.connection?.saveData) prepareOffline();
+    if (st !== 'ready' && navigator.onLine) prepareOffline();
   }), 4000);
 }
 if (!navigator.onLine) document.body.classList.add('is-offline');

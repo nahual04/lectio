@@ -1,5 +1,5 @@
 // Medallas de logros, dibujadas en SVG
-import { state, totals, streak } from './store.js?v=9';
+import { state, totals, streak } from './store.js?v=10';
 
 const PAL = {
   blue:    ['#5B97FF', '#2C63D9', '#1E4DB5', '#FFB020'],
