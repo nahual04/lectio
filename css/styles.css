@@ -791,3 +791,56 @@ body.dark .switch.on { background: #7651D4; }
   body.dark .side-i.on { background: #ECECF3; color: #111; }
   body.dark .side-today { background: #1C1C25; }
 }
+
+/* ================================================================ v4: ajustes */
+.doc-list { grid-template-columns: minmax(0, 1fr); }
+.doc-row { min-width: 0; }
+.doc-row .icon-btn { flex: none; }
+@media (min-width: 1024px) { .doc-list { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); } }
+.emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 8px; }
+.emojis .em { width: 100%; height: auto; aspect-ratio: 1; }
+/* progreso: totales destacados arriba */
+.stats .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; padding: 0; background: none; box-shadow: none; text-align: left; }
+.tot { position: relative; overflow: hidden; border-radius: 22px; padding: 14px 14px 12px; color: #fff; min-width: 0; box-shadow: 0 10px 24px -12px var(--sh); }
+.tot::after { content: ''; position: absolute; right: -22px; top: -22px; width: 74px; height: 74px; border-radius: 50%; background: #ffffff26; }
+.tot-ic { font-size: 18px; display: block; margin-bottom: 8px; }
+.tot b { display: block; font-size: clamp(20px, 6vw, 26px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tot small { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.2; color: #ffffffd9 !important; }
+.t-words { background: linear-gradient(140deg, #7651D4, #50119A); --sh: #50119A; }
+.t-mins { background: linear-gradient(140deg, #FF8A4C, #E8461E); --sh: #E8461E; }
+.t-medals { background: linear-gradient(140deg, #22C1A8, #0E8F7E); --sh: #0E8F7E; }
+@media (min-width: 1024px) {
+  .stats .totals { gap: 18px; margin-bottom: 18px; padding: 0; }
+  .tot { padding: 22px 24px; border-radius: 26px; }
+  .tot b { font-size: 40px; }
+  .tot small { font-size: 14px; }
+  .tot-ic { font-size: 24px; }
+}
+[hidden] { display: none !important; }
+.p-type.image { background: #E8811E; }
+.doc-ic.image { background: #E8811E; }
+/* modos de lectura */
+.rd-mode { display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--card); margin-bottom: 4px; }
+.rd-mode button { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--unread); transition: background .25s, color .25s; }
+.rd-mode button svg { width: 15px; height: 15px; }
+.rd-mode button.on { background: var(--fg); color: var(--bg); }
+.rd-measure { margin: 0 !important; }
+.rd-text.turn p:first-child { margin-top: 0; }
+/* voces */
+.tones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 16px; background: #F4F2EC; }
+.tones button { height: 38px; border-radius: 12px; font-weight: 700; font-size: 14px; color: var(--ink2); }
+.tones button.on { background: var(--ink); color: #fff; }
+.voice-group { display: grid; gap: 6px; }
+.voice-group + .voice-group { margin-top: 10px; }
+.vg-h { font-size: 13px; font-weight: 700; color: var(--ink2); padding: 2px 4px; display: flex; align-items: center; gap: 6px; }
+.vg-h em { font-style: normal; font-size: 11px; background: #0000000d; padding: 1px 7px; border-radius: 99px; }
+.voice-help { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: #EFEAFB; font-size: 14px; line-height: 1.45; }
+.voice-help summary { font-weight: 700; cursor: pointer; color: #50119A; }
+.voice-help p { margin-top: 8px; color: var(--ink2); }
+body.dark .tones, body.dark .voice-help { background: #1C1C25; }
+body.dark .tones button.on { background: #ECECF3; color: #111; }
+body.dark .voice-help summary { color: #C6B3F6; }
+body.dark .vg-h em { background: #ffffff14; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(32px, 1fr)); gap: 8px; justify-items: center; }
+.swatches .sw { width: 100%; max-width: 44px; height: auto; aspect-ratio: 1; }
+.sheet .sh-text + .lbl { margin-top: 14px; }
