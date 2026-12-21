@@ -1,5 +1,5 @@
 // Medallas de logros, dibujadas en SVG
-import { state, totals, streak } from './store.js';
+import { state, totals, streak } from './store.js?v=5';
 
 const PAL = {
   blue:    ['#5B97FF', '#2C63D9', '#1E4DB5', '#FFB020'],
@@ -32,6 +32,8 @@ const ICONS = {
   quill: '<path d="M20.8 2.6C13 3.4 7.6 8.6 5.6 16.4l-1.9 4.4 1.6.7 1.6-3.6C15 17.4 19.4 11 20.8 2.6zM8 15.4c1.4-3.6 4-6.8 7.4-8.8-2.4 2.6-4.6 5.6-6 9.2z"/>',
   clock: '<g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 6.6V12l3.8 2.4"/></g>',
   gauge: '<g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3.5 17a9 9 0 1117 0"/><path d="M12 15l5-6"/></g><circle cx="12" cy="15.2" r="2.2"/>',
+  eye: '<path d="M1.5 12S5.5 4.8 12 4.8 22.5 12 22.5 12 18.5 19.2 12 19.2 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="4" fill="#0003"/><circle cx="13.3" cy="10.7" r="1.3" fill="#fff"/>',
+  brain: '<path d="M9 3.2a3 3 0 00-3 2.6A3.2 3.2 0 003.6 9a3.3 3.3 0 00.3 5 3.4 3.4 0 003.4 4.6A3 3 0 0011 20.8V4.3A2.9 2.9 0 009 3.2zM15 3.2a3 3 0 013 2.6A3.2 3.2 0 0120.4 9a3.3 3.3 0 01-.3 5 3.4 3.4 0 01-3.4 4.6A3 3 0 0113 20.8V4.3a2.9 2.9 0 012-1.1z"/>',
   owl: '<path d="M5 3l3 3.6h8L19 3v9.5a7 7 0 01-14 0z"/><circle cx="9" cy="10.6" r="2.4" fill="#0003"/><circle cx="15" cy="10.6" r="2.4" fill="#0003"/><path d="M11 13.8h2l-1 1.8z" fill="#0003"/>',
 };
 
@@ -69,7 +71,40 @@ export const MEDALS = [
   { id: 'night', name: 'Búho nocturno', desc: 'Lee después de las 10 p. m.', icon: 'moon', shape: 'circle', pal: 'indigo', tag: 'NOCHE', prog: () => [Math.min(state.counters.night, 1), 1] },
   { id: 'early', name: 'Madrugador', desc: 'Lee antes de las 8 a. m.', icon: 'sun', shape: 'oct', pal: 'yellow', tag: 'ALBA', prog: () => [Math.min(state.counters.early, 1), 1] },
   { id: 'speed', name: 'Velocista', desc: 'Escucha a 1.5x o más rápido', icon: 'gauge', shape: 'shield', pal: 'blue', tag: '1.5x', prog: () => [Math.min(state.counters.fast, 1), 1] },
-  { id: 'time_60', name: 'Una hora', desc: 'Acumula 60 minutos de lectura', icon: 'clock', shape: 'oct', pal: 'purple', tag: '60′', prog: () => [Math.floor(totals().secs / 60), 60] },
+  { id: 'time_60', name: 'Una hora', desc: 'Acumula 60 minutos de lectura', icon: 'clock', shape: 'oct', pal: 'purple', tag: '60′', prog: () => [Math.floor(totals().secs / 60), 60] },  // --- nuevos logros (v4)
+  { id: 'words_500', name: 'Calentamiento', desc: 'Lee 500 palabras', icon: 'bolt', shape: 'circle', pal: 'teal', tag: '500', prog: () => [totals().words, 500] },
+  { id: 'words_5k', name: 'Lector voraz', desc: 'Lee 5,000 palabras', icon: 'book', shape: 'hex', pal: 'blue', tag: '5K', prog: () => [totals().words, 5000] },
+  { id: 'words_25k', name: 'Gran lector', desc: 'Lee 25,000 palabras', icon: 'trophy', shape: 'burst', pal: 'purple', tag: '25K', prog: () => [totals().words, 25000] },
+  { id: 'words_50k', name: 'Erudito', desc: 'Lee 50,000 palabras', icon: 'brain', shape: 'shield', pal: 'indigo', tag: '50K', prog: () => [totals().words, 50000] },
+  { id: 'words_100k', name: 'Leyenda', desc: 'Lee 100,000 palabras', icon: 'trophy', shape: 'seal', pal: 'crimson', tag: '100K', prog: () => [totals().words, 100000] },
+  { id: 'time_300', name: 'Cinco horas', desc: 'Acumula 5 horas de lectura', icon: 'clock', shape: 'hex', pal: 'orange', tag: '5 H', prog: () => [Math.floor(totals().secs / 60), 300] },
+  { id: 'time_600', name: 'Diez horas', desc: 'Acumula 10 horas de lectura', icon: 'clock', shape: 'burst', pal: 'teal', tag: '10 H', prog: () => [Math.floor(totals().secs / 60), 600] },
+  { id: 'time_1200', name: 'Veinte horas', desc: 'Acumula 20 horas de lectura', icon: 'clock', shape: 'seal', pal: 'gold', tag: '20 H', prog: () => [Math.floor(totals().secs / 60), 1200] },
+  { id: 'streak_14', name: 'Dos semanas', desc: 'Lee 14 días seguidos', icon: 'flame', shape: 'shield', pal: 'orange', tag: '14 DÍAS', prog: () => [Math.max(streak(), state.counters.bestStreak), 14] },
+  { id: 'streak_30', name: 'Hábito de hierro', desc: 'Lee 30 días seguidos', icon: 'flame', shape: 'seal', pal: 'red', tag: '30 DÍAS', prog: () => [Math.max(streak(), state.counters.bestStreak), 30] },
+  { id: 'finish_3', name: 'Triple cierre', desc: 'Termina 3 documentos', icon: 'check', shape: 'hex', pal: 'teal', tag: 'x3', prog: () => [state.docs.filter((d) => d.done).length, 3] },
+  { id: 'finish_10', name: 'Cazador de finales', desc: 'Termina 10 documentos', icon: 'check', shape: 'burst', pal: 'blue', tag: 'x10', prog: () => [state.docs.filter((d) => d.done).length, 10] },
+  { id: 'finish_25', name: 'Biblioteca conquistada', desc: 'Termina 25 documentos', icon: 'trophy', shape: 'oct', pal: 'green', tag: 'x25', prog: () => [state.docs.filter((d) => d.done).length, 25] },
+  { id: 'docs_10', name: 'Estantería llena', desc: 'Ten 10 documentos en tu biblioteca', icon: 'book', shape: 'seal', pal: 'purple', tag: 'x10', prog: () => [state.docs.length, 10] },
+  { id: 'docs_25', name: 'Archivista', desc: 'Ten 25 documentos en tu biblioteca', icon: 'folder', shape: 'burst', pal: 'gold', tag: 'x25', prog: () => [state.docs.length, 25] },
+  { id: 'folder_3', name: 'Ordenado', desc: 'Crea 3 carpetas', icon: 'folder', shape: 'oct', pal: 'yellow', tag: 'x3', prog: () => [state.counters.foldersCreated, 3] },
+  { id: 'folder_5', name: 'Arquitecto', desc: 'Crea 5 carpetas', icon: 'folder', shape: 'burst', pal: 'indigo', tag: 'x5', prog: () => [state.counters.foldersCreated, 5] },
+  { id: 'link_5', name: 'Navegante', desc: 'Añade 5 enlaces', icon: 'globe', shape: 'burst', pal: 'cyan', tag: 'x5', prog: () => [state.docs.filter((d) => d.type === 'link').length, 5] },
+  { id: 'pdf_1', name: 'Primer PDF', desc: 'Sube tu primer PDF', icon: 'book', shape: 'circle', pal: 'red', tag: 'PDF', prog: () => [state.docs.filter((d) => d.type === 'pdf').length, 1] },
+  { id: 'pdf_5', name: 'Devorador de PDF', desc: 'Sube 5 PDF', icon: 'book', shape: 'oct', pal: 'crimson', tag: 'PDF x5', prog: () => [state.docs.filter((d) => d.type === 'pdf').length, 5] },
+  { id: 'ocr_1', name: 'Ojo de búho', desc: 'Extrae el texto de una imagen o PDF escaneado', icon: 'eye', shape: 'hex', pal: 'amber', tag: 'OCR', prog: () => [Math.min(state.counters.ocr || 0, 1), 1] },
+  { id: 'ocr_10', name: 'Visión de rayos X', desc: 'Extrae el texto de 10 imágenes o páginas', icon: 'eye', shape: 'burst', pal: 'pink', tag: 'OCR x10', prog: () => [state.counters.ocr || 0, 10] },
+  { id: 'lookup_10', name: 'Investigador', desc: 'Consulta 10 palabras', icon: 'search', shape: 'hex', pal: 'blue', tag: 'x10', prog: () => [state.counters.lookups, 10] },
+  { id: 'lookup_50', name: 'Detective de palabras', desc: 'Consulta 50 palabras', icon: 'search', shape: 'burst', pal: 'pink', tag: 'x50', prog: () => [state.counters.lookups, 50] },
+  { id: 'save_25', name: 'Coleccionista', desc: 'Guarda 25 palabras', icon: 'quill', shape: 'oct', pal: 'teal', tag: 'x25', prog: () => [state.words.length, 25] },
+  { id: 'save_50', name: 'Diccionario andante', desc: 'Guarda 50 palabras', icon: 'quill', shape: 'seal', pal: 'purple', tag: 'x50', prog: () => [state.words.length, 50] },
+  { id: 'save_100', name: 'Maestro del léxico', desc: 'Guarda 100 palabras', icon: 'brain', shape: 'burst', pal: 'gold', tag: 'x100', prog: () => [state.words.length, 100] },
+  { id: 'night_5', name: 'Criatura nocturna', desc: 'Lee 5 veces después de las 10 p. m.', icon: 'moon', shape: 'shield', pal: 'purple', tag: 'x5', prog: () => [state.counters.night, 5] },
+  { id: 'early_5', name: 'Alondra', desc: 'Lee 5 veces antes de las 8 a. m.', icon: 'sun', shape: 'burst', pal: 'orange', tag: 'x5', prog: () => [state.counters.early, 5] },
+  { id: 'speed_2', name: 'Supersónico', desc: 'Escucha a 2x', icon: 'gauge', shape: 'burst', pal: 'red', tag: '2x', prog: () => [Math.min(state.counters.fast2 || 0, 1), 1] },
+  { id: 'goal_1', name: 'Meta cumplida', desc: 'Cumple tu meta diaria de minutos', icon: 'star', shape: 'circle', pal: 'green', tag: 'META', prog: () => [Math.min(Object.values(state.daily).filter((d) => d.secs >= state.settings.goal * 60).length, 1), 1] },
+  { id: 'goal_7', name: 'Semana de metas', desc: 'Cumple tu meta diaria 7 días', icon: 'star', shape: 'hex', pal: 'gold', tag: '7 METAS', prog: () => [Object.values(state.daily).filter((d) => d.secs >= state.settings.goal * 60).length, 7] },
+  { id: 'english', name: 'Bilingüe', desc: 'Abre un documento en inglés', icon: 'globe', shape: 'oct', pal: 'blue', tag: 'EN', prog: () => [Math.min(state.docs.filter((d) => d.lang === 'en' && d.lastOpened).length, 1), 1] },
 ];
 
 let seq = 0;

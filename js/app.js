@@ -1,7 +1,7 @@
-import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js';
-import { owl, owlFace } from './owl.js';
-import { MEDALS, medalSVG, evaluateMedals } from './medals.js';
-import { SAMPLES } from './samples.js';
+import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=5';
+import { owl, owlFace } from './owl.js?v=5';
+import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=5';
+import { SAMPLES } from './samples.js?v=5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -25,7 +25,7 @@ const IC = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3.5 10.5L12 4l8.5 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 013.5 19z"/></svg>',
   lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>',
   dict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>',
-  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-8-4.6-8-10.5A4.5 4.5 0 0112 7.3 4.5 4.5 0 0120 10c0 5.9-8 10.5-8 10.5z"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5A3 3 0 006.2 4.8 3 3 0 003.8 9a3.2 3.2 0 00.4 5.6A3.3 3.3 0 007.6 19a2.8 2.8 0 004.4.8z"/><path d="M12 5.5a3 3 0 015.8-.7A3 3 0 0120.2 9a3.2 3.2 0 01-.4 5.6 3.3 3.3 0 01-3.4 4.4 2.8 2.8 0 01-4.4.8z"/><path d="M12 5.5v14.3M8.2 9.2c1 .1 1.8.8 2 1.8M15.8 9.2c-1 .1-1.8.8-2 1.8M7.6 14.6c.9-.6 2-.6 2.8 0M16.4 14.6c-.9-.6-2-.6-2.8 0"/></svg>',
   pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2.5h8l5 5V20a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20V4a1.5 1.5 0 011-1.5z"/><path d="M14 2.5V8h5"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 006.4 0l3-3a4.5 4.5 0 00-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 00-6.4 0l-3 3a4.5 4.5 0 006.4 6.4l1.2-1.2"/></svg>',
   text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M5 11h14M5 16h9"/></svg>',
@@ -35,6 +35,9 @@ const IC = {
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 019.4 3.5 8.6 8.6 0 1020.5 14.6z"/></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15.5l-5-5L5 20"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5.5C5.5 4.3 8.6 4.3 11 5.8V19c-2.4-1.4-5.5-1.4-8 0zM21 5.5c-2.5-1.2-5.6-1.2-8 .3V19c2.4-1.4 5.5-1.4 8 0z"/></svg>',
+  scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h11a2 2 0 012 2V7h-4M7 3.5a2 2 0 00-2 2V18a2.5 2.5 0 002.5 2.5H18M7 3.5a2 2 0 012 2V18a2.5 2.5 0 01-2.5 2.5M9.5 9h6M9.5 12.5h6M9.5 16h4"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -157,12 +160,63 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
-async function extractPdf(file, onProgress) {
-  const lib = await loadPdfjs();
-  const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+// ---------- OCR (texto dentro de imágenes)
+let ocrWorker = null;
+async function getOcr(onProgress) {
+  if (!window.Tesseract) {
+    await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('No se pudo cargar el lector de imágenes. Revisa tu conexión.')); document.head.append(sc); });
+  }
+  if (!ocrWorker) {
+    onProgress?.('Preparando el lector de imágenes…');
+    ocrWorker = await Tesseract.createWorker(['spa', 'eng'], 1, { logger: (m) => { if (m.status === 'recognizing text') ocrWorker?._onp?.(m.progress); } });
+  }
+  return ocrWorker;
+}
+async function ocrLines(img, onPct) {
+  const w = await getOcr();
+  w._onp = onPct;
+  const { data } = await w.recognize(img);
+  w._onp = null;
+  state.counters.ocr = (state.counters.ocr || 0) + 1;
+  return (data.text || '').split('\n');
+}
+async function fileToCanvas(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+
+// convierte líneas sueltas en párrafos (une guiones y cortes de línea)
+function lineFeeder() {
   const paras = [];
   let cur = '';
   const push = () => { if (cur.trim()) paras.push(cur.trim()); cur = ''; };
+  return {
+    paras,
+    feed(lines, endOfPage = true) {
+      const maxLen = Math.max(1, ...lines.map((l) => l.trim().length));
+      for (const raw of lines) {
+        const l = raw.replace(/\s+/g, ' ').trim();
+        if (!l) { push(); continue; }
+        if (/^\d{1,4}$/.test(l)) continue; // números de página
+        if (/-$/.test(cur) && /^[a-záéíóúñü]/.test(l)) cur = cur.slice(0, -1) + l;
+        else cur += (cur ? ' ' : '') + l;
+        if (/[.!?:»”"]$/.test(l) && l.length < maxLen * 0.8) push();
+      }
+      if (endOfPage && /[.!?»”"]$/.test(cur.trim())) push();
+    },
+    end() { push(); return paras; },
+  };
+}
+
+async function extractPdf(file, onProgress) {
+  const lib = await loadPdfjs();
+  const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = lineFeeder();
+  let ocrPages = 0;
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const tc = await page.getTextContent();
@@ -174,47 +228,82 @@ async function extractPdf(file, onProgress) {
       if (it.hasEOL) { lines.push(line); line = ''; }
     }
     if (line) lines.push(line);
-    const maxLen = Math.max(1, ...lines.map((l) => l.trim().length));
-    for (const raw of lines) {
-      const l = raw.trim();
-      if (!l) { push(); continue; }
-      if (/^\d{1,4}$/.test(l)) continue; // números de página
-      if (cur.endsWith('-') && /^[a-záéíóúñ]/.test(l)) cur = cur.slice(0, -1) + l;
-      else cur += (cur ? ' ' : '') + l;
-      if (/[.!?:»”"]$/.test(l) && l.length < maxLen * 0.8) push();
+    const chars = lines.join('').replace(/\s/g, '').length;
+    // ¿la página es una imagen (escaneada o con texto dentro de imágenes)?
+    let hasImage = false;
+    if (chars < 200) {
+      try {
+        const ops = await page.getOperatorList();
+        const IMG = [lib.OPS.paintImageXObject, lib.OPS.paintInlineImageXObject, lib.OPS.paintImageXObjectRepeat, lib.OPS.paintJpegXObject].filter(Boolean);
+        hasImage = ops.fnArray.some((f) => IMG.includes(f));
+      } catch {}
     }
-    if (/[.!?»”"]$/.test(cur.trim())) push();
+    if (chars < 25 || (hasImage && chars < 200)) {
+      onProgress?.(p, pdf.numPages, 'ocr', 0);
+      const vp1 = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, 2200 / Math.max(vp1.width, vp1.height));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const o = await ocrLines(c, (k) => onProgress?.(p, pdf.numPages, 'ocr', k));
+      if (o.join('').replace(/\s/g, '').length > chars) { out.feed(o); ocrPages++; }
+      else out.feed(lines);
+    } else out.feed(lines);
     onProgress?.(p, pdf.numPages);
   }
-  push();
+  const paras = out.end();
   let title = '';
   try { title = (await pdf.getMetadata())?.info?.Title || ''; } catch {}
   if (!title || title.length < 3 || /untitled|microsoft word/i.test(title)) title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
-  return { title, paras };
+  return { title, paras, ocrPages };
+}
+
+async function extractImages(files, onProgress) {
+  const out = lineFeeder();
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.(i + 1, files.length, 0);
+    const c = await fileToCanvas(files[i]);
+    out.feed(await ocrLines(c, (k) => onProgress?.(i + 1, files.length, k)));
+  }
+  const title = files[0].name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+  return { title: files.length > 1 ? `${title} (+${files.length - 1})` : title, paras: out.end() };
 }
 
 function pickPdf(folderId) {
   const input = $('#file-pdf');
   input.value = '';
   input.onchange = async () => {
-    const file = input.files[0];
-    if (!file) return;
-    const t = toast(`<span class="spin"></span> Leyendo PDF…`, 60000);
+    const files = [...input.files];
+    if (!files.length) return;
+    const pdfFile = files.find((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    const images = files.filter((f) => /^image\//.test(f.type));
+    const t = toast(`<span class="spin"></span> ${pdfFile ? 'Leyendo PDF…' : 'Leyendo imagen…'}`, 600000);
+    const pc = (k) => (k ? ` · ${Math.round(k * 100)}%` : '');
     try {
-      const { title, paras } = await extractPdf(file, (p, n) => (t.innerHTML = `<span class="spin"></span> Procesando página ${p} de ${n}`));
-      const doc = await createDoc({ title, paras, type: 'pdf', source: file.name, folderId: folderId || 'f-leer' });
+      let res, type;
+      if (pdfFile) {
+        res = await extractPdf(pdfFile, (p, n, mode, k) => (t.innerHTML = `<span class="spin"></span> ${mode === 'ocr' ? `Leyendo la imagen de la página ${p} de ${n}${pc(k)}` : `Procesando página ${p} de ${n}`}`));
+        type = 'pdf';
+      } else if (images.length) {
+        res = await extractImages(images, (i, n, k) => (t.innerHTML = `<span class="spin"></span> Leyendo texto de la imagen${n > 1 ? ` ${i} de ${n}` : ''}${pc(k)}`));
+        type = 'image';
+      } else throw new Error('Elige un PDF o una imagen.');
+      const doc = await createDoc({ title: res.title, paras: res.paras, type, source: (pdfFile || images[0]).name, folderId: folderId || 'f-leer' });
       t.remove();
-      toast('📄 PDF añadido a tu biblioteca');
+      toast(type === 'image' ? '🖼️ Texto de la imagen añadido a tu biblioteca' : res.ocrPages ? `📄 PDF añadido · ${res.ocrPages} ${res.ocrPages === 1 ? 'página leída' : 'páginas leídas'} desde imagen` : '📄 PDF añadido a tu biblioteca', 3500);
       location.hash = '#/leer/' + doc.id;
     } catch (e) {
       t.remove();
-      toast('No se pudo leer el PDF. ' + esc(e.message || ''), 4000);
+      console.error(e);
+      toast('No se pudo leer el archivo. ' + esc(e.message || ''), 4500);
     }
   };
   input.click();
 }
 
-// ---------- Enlaces
 function mdToParas(md) {
   return md
     .replace(/```[\s\S]*?```/g, '')
@@ -386,6 +475,8 @@ function speakWord(word, lang) {
   u.lang = lang === 'en' ? 'en-US' : 'es-MX';
   const v = pickVoice(lang);
   if (v) u.voice = v;
+  u.pitch = state.settings.pitch?.[lang] ?? 1;
+  speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 
@@ -445,10 +536,15 @@ function wordSheet(rawWord, { lang: lang0 = 'es', doc, context, onReadFrom } = {
 let voices = [];
 function loadVoices() { voices = speechSynthesis?.getVoices?.() || []; }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+// voces del idioma + voces multilingües (también leen español)
+function voicesFor(lang) {
+  const seen = new Set();
+  return voices.filter((v) => (v.lang.toLowerCase().replace('_', '-').startsWith(lang) || /multilingual|multilingüe/i.test(v.name)) && !seen.has(v.name) && seen.add(v.name));
+}
 function pickVoice(lang) {
   if (!voices.length) loadVoices();
   const pref = state.settings.voices[lang];
-  const list = voices.filter((v) => v.lang.toLowerCase().startsWith(lang));
+  const list = voicesFor(lang);
   return list.find((v) => v.name === pref) || list.find((v) => /natural|premium|enhanced|google/i.test(v.name) && v.localService) || list.find((v) => v.localService) || list[0] || null;
 }
 
@@ -593,7 +689,7 @@ function renderHome() {
         <div class="mini-list">${cont.slice(1, 4).map((doc, i) => `
           <a class="mini-doc rise" style="--i:${9 + i}" href="#/leer/${doc.id}">
             ${ring(pct(doc), color(folderOf(doc.folderId)).c, '#0000000d', 42, 5)}
-            <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'Enlace' : 'Texto'}</small></div>
+            <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'Enlace' : doc.type === 'image' ? 'Imagen' : 'Texto'}</small></div>
             <span class="go">${IC.chev}</span>
           </a>`).join('')}</div>` : `
         <div class="empty-card rise" style="--i:8">
@@ -611,7 +707,7 @@ function newReadingSheet() {
   openSheet(`<h3 class="sh-title">Nueva lectura</h3>
     <p class="sh-text">¿Qué quieres que lea el búho?</p>
     <div class="new-opts">
-      <button class="new-opt pdf" data-o="pdf"><span>${IC.pdf}</span><b>Subir PDF</b><small>Elige un archivo de tu dispositivo</small></button>
+      <button class="new-opt pdf" data-o="pdf"><span>${IC.pdf}</span><b>Subir PDF o imagen</b><small>Leo también el texto dentro de fotos y escaneos</small></button>
       <button class="new-opt link" data-o="link"><span>${IC.link}</span><b>Pegar enlace</b><small>Un artículo o página web</small></button>
     </div>`, {
     onMount(s, close) {
@@ -625,7 +721,7 @@ function resumeCard(doc, i) {
   const f = folderOf(doc.folderId);
   const p = pct(doc);
   return `<a class="resume rise" style="--i:${i};--fc:${color(f).c}" href="#/leer/${doc.id}">
-    <div class="resume-top"><span class="type-chip">${doc.type === 'pdf' ? IC.pdf + ' PDF' : doc.type === 'link' ? IC.link + ' ENLACE' : IC.text + ' TEXTO'}</span><span class="px small">${f.emoji} ${esc(f.name)}</span></div>
+    <div class="resume-top"><span class="type-chip">${doc.type === 'pdf' ? IC.pdf + ' PDF' : doc.type === 'link' ? IC.link + ' ENLACE' : doc.type === 'image' ? IC.image + ' IMAGEN' : IC.text + ' TEXTO'}</span><span class="px small">${f.emoji} ${esc(f.name)}</span></div>
     <h4>${esc(doc.title)}</h4>
     <div class="resume-bar"><i style="--p:${p}%"></i></div>
     <div class="resume-foot"><span class="dot-num sm">${p}%</span><small>palabra ${fmt(doc.pos || 0)} de ${fmt(doc.wordCount)}</small><span class="resume-play">${IC.play}</span></div>
@@ -642,7 +738,7 @@ function folderCard(f, i) {
     <div class="f-back"></div>
     <div class="f-papers">${(papers.length ? papers : [null, null]).map((d, k) => `
       <div class="paper ${d ? '' : 'ghost'}" style="--r:${rot[k]}deg;left:${xs[k]};--k:${k}">
-        ${d ? `<i class="p-type ${d.type}">${d.type === 'pdf' ? 'PDF' : d.type === 'link' ? 'WEB' : 'TXT'}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>` : '<span class="p-lines"><i></i><i></i><i></i></span>'}
+        ${d ? `<i class="p-type ${d.type}">${d.type === 'pdf' ? 'PDF' : d.type === 'link' ? 'WEB' : d.type === 'image' ? 'IMG' : 'TXT'}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>` : '<span class="p-lines"><i></i><i></i><i></i></span>'}
       </div>`).join('')}</div>
     <div class="f-front"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 12 Q0 6 6 6 H48 C58 6 60 0 70 0 H100 V40 H0Z" fill="var(--c)"/></svg></div>
     <div class="f-info"><b>${esc(f.name)}</b><small>${docs.length} ${docs.length === 1 ? 'elemento' : 'elementos'}</small></div>
@@ -657,7 +753,7 @@ function renderLibrary() {
       <button class="round-btn beige rise" style="--i:1" data-new aria-label="Nueva carpeta">${IC.plus}</button>
     </header>
     <div class="lib-actions rise" style="--i:2">
-      <button class="chip" data-pdf>${IC.pdf} Subir PDF</button>
+      <button class="chip" data-pdf>${IC.pdf} Subir PDF o imagen</button>
       <button class="chip" data-link>${IC.link} Añadir enlace</button>
     </div>
     <div class="folders">${state.folders.map((f, i) => folderCard(f, i)).join('')}</div>
@@ -723,11 +819,11 @@ function renderFolder(fid) {
       <button class="round-btn" data-edit aria-label="Editar">${IC.more}</button>
     </header>
     <div class="fv-hero rise" style="--i:0"><span class="fv-emoji">${f.emoji}</span><div><h1>${esc(f.name)}</h1><small>${docs.length} ${docs.length === 1 ? 'elemento' : 'elementos'}</small></div></div>
-    <div class="lib-actions rise" style="--i:1"><button class="chip" data-pdf>${IC.pdf} Subir PDF</button><button class="chip" data-link>${IC.link} Añadir enlace</button></div>
+    <div class="lib-actions rise" style="--i:1"><button class="chip" data-pdf>${IC.pdf} Subir PDF o imagen</button><button class="chip" data-link>${IC.link} Añadir enlace</button></div>
     <div class="doc-list">${docs.length ? docs.map((d, i) => `
       <div class="doc-row rise" style="--i:${i + 2}">
         <a class="doc-main" href="#/leer/${d.id}">
-          <span class="doc-ic ${d.type}">${d.type === 'pdf' ? IC.pdf : d.type === 'link' ? IC.link : IC.text}</span>
+          <span class="doc-ic ${d.type}">${d.type === 'pdf' ? IC.pdf : d.type === 'link' ? IC.link : d.type === 'image' ? IC.image : IC.text}</span>
           <div class="doc-txt"><b>${esc(d.title)}</b><small>${d.done ? '✓ Terminado' : d.lastOpened ? `${pct(d)}% leído` : 'Sin empezar'} · ${fmt(d.wordCount)} palabras</small><span class="doc-bar"><i style="width:${pct(d)}%"></i></span></div>
         </a>
         <button class="icon-btn" data-menu="${d.id}" aria-label="Opciones">${IC.more}</button>
@@ -768,13 +864,8 @@ async function renderReader(id) {
   content.paras.forEach((p, pi) => p.split(' ').forEach((t) => t && words.push({ t, p: pi })));
   doc.wordCount = words.length;
   const isEnd = (t) => /[.!?…]["”»)\]]*$/.test(t);
-  const PAGE = 170;
-  const pages = [];
-  for (let s = 0, i = 0; i < words.length; i++) {
-    const n = i - s + 1;
-    const paraEnd = i === words.length - 1 || words[i + 1].p !== words[i].p;
-    if ((n >= PAGE && paraEnd) || (n >= PAGE * 1.5 && isEnd(words[i].t)) || n >= PAGE * 2.2 || i === words.length - 1) { pages.push([s, i + 1]); s = i + 1; }
-  }
+  let pages = [[0, words.length]];
+  const layout = () => (state.settings.layout === 'scroll' ? 'scroll' : 'book');
   const pageOf = (i) => Math.max(0, pages.findIndex(([a, b]) => i >= a && i < b));
 
   let cur = doc.done ? 0 : Math.min(doc.pos || 0, words.length - 1);
@@ -790,7 +881,13 @@ async function renderReader(id) {
   view.innerHTML = `<section class="reader theme-${theme}">
     <header class="rd-top">
       <button class="round-btn" data-back aria-label="Volver">${IC.back}</button>
-      <div class="rd-title"><small class="px" data-meta></small></div>
+      <div class="rd-title">
+        <div class="rd-mode" role="radiogroup" aria-label="Modo de lectura">
+          <button role="radio" data-layout="book">${IC.book} Libro</button>
+          <button role="radio" data-layout="scroll">${IC.scroll} Pergamino</button>
+        </div>
+        <small class="px" data-meta></small>
+      </div>
       <button class="round-btn" data-aa aria-label="Texto">Aa</button>
     </header>
     <h1 class="rd-h1 rise" style="--i:0">${esc(doc.title)}</h1>
@@ -830,6 +927,10 @@ async function renderReader(id) {
     }
     text.innerHTML = html + '</p>';
     text.classList.remove('turn'); void text.offsetWidth; text.classList.add('turn');
+    const book = layout() === 'book';
+    $('.rd-h1').hidden = book && page > 0;
+    $('.rd-pager').hidden = !book || pages.length < 2;
+    if (book) scrollTo(0, 0);
     $('[data-pg]').textContent = `${page + 1} / ${pages.length}`;
     $('[data-pp]').disabled = page === 0;
     $('[data-np]').disabled = page === pages.length - 1;
@@ -838,7 +939,7 @@ async function renderReader(id) {
 
   function updateMeta() {
     const p = Math.round((cur / Math.max(1, words.length - 1)) * 100);
-    $('[data-meta]').textContent = `${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'ENLACE' : 'TEXTO'} · PÁG ${page + 1}/${pages.length}`;
+    $('[data-meta]').textContent = `${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'ENLACE' : doc.type === 'image' ? 'IMAGEN' : 'TEXTO'} · ${layout() === 'book' ? `PÁG ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
     $('[data-pc]').textContent = (doc.done && cur === 0 ? 100 : p) + '%';
     const mins = Math.max(0, Math.round((words.length - cur) / (165 * state.settings.rate)));
     $('[data-left]').textContent = mins ? `≈ ${mins} min restantes` : 'casi terminas';
@@ -864,7 +965,7 @@ async function renderReader(id) {
       el.classList.add('cur');
       const r = el.getBoundingClientRect();
       const now = performance.now();
-      if ((r.top < 120 || r.bottom > innerHeight - 220) && now - lastScroll > 400) { lastScroll = now; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (layout() === 'scroll' && (r.top < 120 || r.bottom > innerHeight - 220) && now - lastScroll > 400) { lastScroll = now; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     }
     updateMeta();
   }
@@ -888,6 +989,7 @@ async function renderReader(id) {
     const v = pickVoice(lang);
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = state.settings.rate;
+    u.pitch = state.settings.pitch?.[lang] ?? 1;
     gotBoundary = false;
     let started = 0;
     const expected = words.slice(i, end).reduce((a, w) => a + wordMs(w.t), 0);
@@ -937,6 +1039,7 @@ async function renderReader(id) {
     if (h >= 22 || h < 4) state.counters.night++;
     if (h >= 4 && h < 8) state.counters.early++;
     if (state.settings.rate >= 1.5) state.counters.fast++;
+    if (state.settings.rate >= 2) state.counters.fast2 = (state.counters.fast2 || 0) + 1;
     $('[data-play]').innerHTML = IC.pause;
     $('.reader').classList.add('speaking');
     bot.textContent = 'Leyendo… sigue las palabras resaltadas.';
@@ -998,6 +1101,7 @@ async function renderReader(id) {
     state.settings.rate = +b.dataset.r;
     rateBtn.textContent = state.settings.rate + 'x';
     if (state.settings.rate >= 1.5 && playing) state.counters.fast++;
+    if (state.settings.rate >= 2 && playing) state.counters.fast2 = (state.counters.fast2 || 0) + 1;
     save();
     toggleRate(false);
     if (playing) speakFrom(cur);
@@ -1006,7 +1110,8 @@ async function renderReader(id) {
   const outside = () => toggleRate(false);
   document.addEventListener('click', outside);
   $('[data-voice]').onclick = () => voiceSheet(lang, () => playing && speakFrom(cur));
-  $('[data-aa]').onclick = () => textSheet((fs, th) => { text.style.setProperty('--fs', fs + 'px'); $('.reader').className = `reader theme-${th}${playing ? ' speaking' : ''}`; });
+  let fsT;
+  $('[data-aa]').onclick = () => textSheet((fs, th) => { text.style.setProperty('--fs', fs + 'px'); $('.reader').className = `reader theme-${th}${playing ? ' speaking' : ''}`; clearTimeout(fsT); fsT = setTimeout(relayout, 200); });
   $('[data-back]').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/home'));
 
   // tocar = leer desde aquí · mantener = diccionario
@@ -1020,6 +1125,53 @@ async function renderReader(id) {
     if (playing) stop('En pausa mientras consultas el diccionario.');
     wordSheet(words[i].t, { lang, doc, context: ctx, onReadFrom: () => { jump(i); play(); } });
   });
+
+  // ---- paginación: cada página es exactamente lo que cabe en la pantalla de lectura
+  function paginate() {
+    if (layout() !== 'book') { pages = [[0, words.length]]; return; }
+    const h1 = $('.rd-h1'), pager = $('.rd-pager'), player = $('.player');
+    h1.hidden = false; pager.hidden = false;
+    const meas = document.createElement('article');
+    meas.className = 'rd-text rd-measure';
+    meas.setAttribute('aria-hidden', 'true');
+    meas.style.cssText = `--fs:${state.settings.fontSize}px;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${text.clientWidth}px`;
+    let html = '', para = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].p !== para) { if (para !== -1) html += '</p>'; html += '<p>'; para = words[i].p; }
+      html += `<span class="w">${esc(words[i].t)}</span> `;
+    }
+    meas.innerHTML = html + '</p>';
+    text.parentNode.appendChild(meas);
+    const spans = meas.querySelectorAll('.w');
+    const fs = state.settings.fontSize, lh = fs * 1.75;
+    const prevY = scrollY; scrollTo(0, 0);
+    const textTop = text.getBoundingClientRect().top;
+    const bottomLimit = player.getBoundingClientRect().top - pager.offsetHeight - 36;
+    const h1H = h1.offsetHeight + parseFloat(getComputedStyle(h1).marginTop) + parseFloat(getComputedStyle(h1).marginBottom);
+    scrollTo(0, prevY);
+    const first = Math.max(lh * 3, bottomLimit - textTop - lh * 0.3);
+    const rest = Math.max(lh * 3, first + h1H);
+    pages = [];
+    let start = 0, top0 = spans[0]?.offsetTop || 0, limit = first;
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      const bottom = sp.offsetTop + Math.max(sp.offsetHeight, lh * 0.8);
+      if (i > start && bottom - top0 > limit) { pages.push([start, i]); start = i; top0 = sp.offsetTop; limit = rest; }
+    }
+    pages.push([start, words.length]);
+    meas.remove();
+  }
+  function relayout() { paginate(); renderPage(pageOf(cur)); markLayout(); }
+  const markLayout = () => $$('[data-layout]').forEach((b) => { const on = b.dataset.layout === layout(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $$('[data-layout]').forEach((b) => (b.onclick = () => {
+    if (layout() === b.dataset.layout) return;
+    state.settings.layout = b.dataset.layout; save();
+    relayout();
+    requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
+  }));
+  let rzT;
+  const onResize = () => { clearTimeout(rzT); rzT = setTimeout(() => layout() === 'book' && relayout(), 250); };
+  addEventListener('resize', onResize);
 
   // atajos de teclado (escritorio)
   const onKeys = (e) => {
@@ -1037,24 +1189,60 @@ async function renderReader(id) {
   };
   document.addEventListener('keydown', onKeys);
 
-  renderPage(page);
-  requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
+  try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch {}
+  if (!document.body.contains(text)) return;
+  paginate();
+  markLayout();
+  renderPage(pageOf(cur));
+  if (layout() === 'scroll') requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
 
-  cleanup = () => { document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
+  cleanup = () => { document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); removeEventListener('resize', onResize); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
 }
 
+const REGIONS = { ES: ['🇪🇸', 'España'], MX: ['🇲🇽', 'México'], US: ['🇺🇸', 'Estados Unidos'], AR: ['🇦🇷', 'Argentina'], CO: ['🇨🇴', 'Colombia'], CL: ['🇨🇱', 'Chile'], PE: ['🇵🇪', 'Perú'], VE: ['🇻🇪', 'Venezuela'], '419': ['🌎', 'Latinoamérica'], CU: ['🇨🇺', 'Cuba'], UY: ['🇺🇾', 'Uruguay'], EC: ['🇪🇨', 'Ecuador'], BO: ['🇧🇴', 'Bolivia'], PY: ['🇵🇾', 'Paraguay'], CR: ['🇨🇷', 'Costa Rica'], DO: ['🇩🇴', 'Rep. Dominicana'], GT: ['🇬🇹', 'Guatemala'], HN: ['🇭🇳', 'Honduras'], NI: ['🇳🇮', 'Nicaragua'], PA: ['🇵🇦', 'Panamá'], PR: ['🇵🇷', 'Puerto Rico'], SV: ['🇸🇻', 'El Salvador'], GB: ['🇬🇧', 'Reino Unido'], AU: ['🇦🇺', 'Australia'], IN: ['🇮🇳', 'India'], IE: ['🇮🇪', 'Irlanda'], ZA: ['🇿🇦', 'Sudáfrica'], CA: ['🇨🇦', 'Canadá'], NZ: ['🇳🇿', 'Nueva Zelanda'] };
+const TONES = [[0.8, 'Grave'], [1, 'Natural'], [1.25, 'Aguda']];
+function voiceHelp() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) return 'Ajustes › Accesibilidad › Contenido leído › Voces › Español. Descarga voces como Mónica, Paulina, Jorge o Marisol (las “Mejoradas” suenan más naturales).';
+  if (/Android/.test(ua)) return 'Ajustes › Accesibilidad › Salida de texto a voz › motor de Google › Instalar datos de voz › Español. Elige variantes de España o Estados Unidos.';
+  if (/Mac/.test(ua)) return 'Ajustes del Sistema › Accesibilidad › Contenido leído › Voz del sistema › Gestionar voces › Español. Descarga voces de España, México, Argentina, Colombia y Chile.';
+  if (/Windows/.test(ua)) return 'Configuración › Hora e idioma › Voz › Agregar voces › Español. En Microsoft Edge además aparecen voces neuronales en línea (Elvira, Dalia, Jorge…).';
+  return 'Instala voces en español desde la configuración de voz o accesibilidad de tu sistema. En Chrome y Edge suelen aparecer voces en línea adicionales.';
+}
 function voiceSheet(lang, after) {
   loadVoices();
-  const seen = new Set();
-  const list = voices.filter((v) => v.lang.toLowerCase().startsWith(lang) && !seen.has(v.name) && seen.add(v.name));
+  const list = voicesFor(lang);
   const curV = pickVoice(lang);
-  openSheet(`<h3 class="sh-title">Voz del búho</h3><p class="sh-text">Voces disponibles en ${lang === 'en' ? 'inglés' : 'español'} en este dispositivo.</p>
-    <div class="voice-list scroll-y">${list.length ? list.map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><b>${esc(v.name)}</b><small>${v.lang}${v.localService ? '' : ' · en línea'}</small></button>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}</div>`, {
+  const groups = new Map();
+  for (const v of list) {
+    const multi = /multilingual|multilingüe/i.test(v.name) && !v.lang.toLowerCase().startsWith(lang);
+    const reg = multi ? 'MULTI' : (v.lang.split(/[-_]/)[1] || '').toUpperCase();
+    if (!groups.has(reg)) groups.set(reg, []);
+    groups.get(reg).push(v);
+  }
+  const order = [...groups.keys()].sort((a, b) => (a === 'MULTI') - (b === 'MULTI') || groups.get(b).length - groups.get(a).length);
+  const label = (r) => (r === 'MULTI' ? ['🌐', 'Multilingües · también leen ' + (lang === 'en' ? 'inglés' : 'español')] : REGIONS[r] || ['🗣️', r || 'Otras']);
+  const clean = (n) => n.replace(/\s*\((?:español|spanish|inglés|english)[^()]*(?:\([^()]*\))?[^()]*\)/i, '').replace(/^(Microsoft|Google)\s+/i, '').replace(/\s*\((Natural|Enhanced|Premium|Mejorada)\)/i, ' ✦').replace(/\s*-\s*(Spanish|English|Español|Inglés).*$/i, '').replace(/\s+Online/i, '').trim();
+  const pitch = state.settings.pitch?.[lang] ?? 1;
+  openSheet(`<h3 class="sh-title">Voz del búho</h3>
+    <p class="sh-text">${list.length} ${list.length === 1 ? 'voz disponible' : 'voces disponibles'} en ${lang === 'en' ? 'inglés' : 'español'} en este dispositivo.</p>
+    <label class="lbl">Tono</label>
+    <div class="tones">${TONES.map(([v, l]) => `<button class="${v === pitch ? 'on' : ''}" data-tone="${v}">${l}</button>`).join('')}</div>
+    <div class="voice-list scroll-y">${list.length ? order.map((r) => `<div class="voice-group"><b class="vg-h">${label(r)[0]} ${label(r)[1]} <em>${groups.get(r).length}</em></b>${groups.get(r).map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><b>${esc(clean(v.name))}</b><small>${v.lang}${v.localService ? ' · sin conexión' : ' · en línea'}</small></button>`).join('')}</div>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}
+      <details class="voice-help"><summary>¿Quieres más voces?</summary><p>${voiceHelp()}</p><p>Después de instalarlas, vuelve a abrir Lectio y aparecerán aquí.</p></details>
+    </div>`, {
     onMount(s, close) {
+      const sample = () => speakWord(lang === 'en' ? 'Hello, I am your reading owl.' : 'Hola, soy tu búho lector.', lang);
+      $$('[data-tone]', s).forEach((b) => (b.onclick = () => {
+        state.settings.pitch ??= {};
+        state.settings.pitch[lang] = +b.dataset.tone; save();
+        $$('[data-tone]', s).forEach((x) => x.classList.toggle('on', x === b));
+        sample(); after?.();
+      }));
       $$('[data-v]', s).forEach((b) => (b.onclick = () => {
         state.settings.voices[lang] = b.dataset.v; save();
-        speakWord(lang === 'en' ? 'Hello, I am your reading owl.' : 'Hola, soy tu búho lector.', lang);
-        close(); after?.();
+        $$('[data-v]', s).forEach((x) => x.classList.toggle('on', x === b));
+        sample(); after?.();
       }));
     },
   });
@@ -1110,7 +1298,12 @@ function renderStats() {
 
   view.innerHTML = `<section class="stats">
     <h1 class="page-title rise" style="--i:0">Progreso</h1>
-    <div class="card big rise" style="--i:1">
+    <div class="totals rise" style="--i:1">
+      <div class="tot t-words"><span class="tot-ic">📖</span><b class="count" data-to="${tt.words}">0</b><small>Palabras totales</small></div>
+      <div class="tot t-mins"><span class="tot-ic">⏱️</span><b class="count" data-to="${Math.round(tt.secs / 60)}">0</b><small>Minutos totales</small></div>
+      <div class="tot t-medals"><span class="tot-ic">🏅</span><b class="count" data-to="${Object.keys(state.medals).length}">0</b><small>Medallas</small></div>
+    </div>
+    <div class="card big rise" style="--i:2">
       <div class="card-head"><span class="ci">${'<svg viewBox="0 0 24 24"><path d="M5 4.5C7.5 3.5 10 3.5 12 5c2-1.5 4.5-1.5 7-.5v14c-2.5-1-5-1-7 .5-2-1.5-4.5-1.5-7-.5z" fill="#3BC24A"/><path d="M12 5v14.5" stroke="#fff" stroke-width="1.5"/></svg>'}</span><b>Palabras</b>
         <label class="month"><select data-month>${months.map((m) => { const [y, mm] = m.split('-').map(Number); return `<option value="${m}" ${m === statsMonth ? 'selected' : ''}>${MONTHS[mm]}${y !== now.getFullYear() ? ' ' + y : ''}</option>`; }).join('')}</select><i></i></label>
       </div>
@@ -1133,11 +1326,6 @@ function renderStats() {
       <div class="card rise" style="--i:5"><div class="card-head"><span class="ci">📖</span><b>Vocabulario</b></div>
         <div class="card-split"><div><b class="count" data-to="${state.words.length}">0</b><small>${state.words.length === 1 ? 'palabra' : 'palabras'}</small></div>
         <svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none"><defs><linearGradient id="spg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22B33A" stop-opacity=".35"/><stop offset="1" stop-color="#22B33A" stop-opacity="0"/></linearGradient></defs><path d="${line} L100 48 L0 48Z" fill="url(#spg)"/><path class="spark-l" d="${line}" fill="none" stroke="#22B33A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" pathLength="1"/></svg></div></div>
-    </div>
-    <div class="card totals rise" style="--i:6">
-      <div><b>${fmt(tt.words)}</b><small>Palabras totales</small></div>
-      <div><b>${Math.round(tt.secs / 60)}</b><small>Minutos totales</small></div>
-      <div><b>${Object.keys(state.medals).length}</b><small>Medallas</small></div>
     </div>
   </section>`;
 

@@ -21,7 +21,7 @@ function defaults() {
   return {
     v: 1,
     user: { name: 'Lector' },
-    settings: { rate: 1, voices: {}, fontSize: 21, theme: 'light', goal: 20 },
+    settings: { rate: 1, voices: {}, pitch: {}, fontSize: 21, theme: 'light', goal: 20, layout: 'book' },
     folders: [
       { id: 'f-leer', name: 'Por leer', color: 0, emoji: '📚', createdAt: now },
       { id: 'f-estudio', name: 'Estudio', color: 1, emoji: '🧠', createdAt: now },
@@ -32,7 +32,7 @@ function defaults() {
     words: [],
     daily: {},
     medals: {},
-    counters: { lookups: 0, foldersCreated: 0, night: 0, early: 0, fast: 0, bestStreak: 0 },
+    counters: { lookups: 0, foldersCreated: 0, night: 0, early: 0, fast: 0, fast2: 0, ocr: 0, bestStreak: 0 },
     seeded: false,
   };
 }
