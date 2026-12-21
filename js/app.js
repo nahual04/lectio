@@ -31,6 +31,10 @@ const IC = {
   text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M5 11h14M5 16h9"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V8a5 5 0 0110 0v2h.5A1.5 1.5 0 0119 11.5v8a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 19.5v-8A1.5 1.5 0 016.5 10zm2 0h6V8a3 3 0 00-6 0z"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 019.4 3.5 8.6 8.6 0 1020.5 14.6z"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -78,10 +82,11 @@ function burst(el, n = 18) {
 function openSheet(html, { onMount, cls = '' } = {}) {
   const root = document.createElement('div');
   root.className = 'sheet-root';
-  root.innerHTML = `<div class="sheet-backdrop"></div><div class="sheet ${cls}" role="dialog"><div class="sheet-grip"></div>${html}</div>`;
+  root.innerHTML = `<div class="sheet-backdrop"></div><div class="sheet ${cls}" role="dialog" aria-modal="true"><div class="sheet-grip"></div><button class="sheet-x" data-close aria-label="Cerrar">${IC.close}</button><div class="sheet-body">${html}</div></div>`;
   document.body.append(root);
+  document.body.classList.add('sheet-open');
   requestAnimationFrame(() => root.classList.add('open'));
-  const close = () => { root.classList.remove('open'); setTimeout(() => root.remove(), 320); document.removeEventListener('keydown', onKey); };
+  const close = () => { root.classList.remove('open'); setTimeout(() => { root.remove(); if (!$('.sheet-root')) document.body.classList.remove('sheet-open'); }, 320); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => e.key === 'Escape' && close();
   document.addEventListener('keydown', onKey);
   root.querySelector('.sheet-backdrop').onclick = close;
@@ -344,7 +349,7 @@ async function lookupEs(w) {
     }
     if (defs.length >= 5) break;
   }
-  return defs.length ? { word: w, pos: posName, defs, src: 'Wikcionario' } : null;
+  return defs.length ? { word: w, pos: posName, defs, src: 'Wikcionario', lang: 'es' } : null;
 }
 
 async function lookupEn(w) {
@@ -354,7 +359,7 @@ async function lookupEn(w) {
   const e = j[0];
   const defs = [];
   for (const m of e.meanings || []) for (const d of m.definitions || []) if (defs.length < 5) defs.push({ d: d.definition, ex: d.example, pos: m.partOfSpeech });
-  return defs.length ? { word: e.word, phonetic: e.phonetic || e.phonetics?.find((p) => p.text)?.text, pos: e.meanings?.[0]?.partOfSpeech, defs, src: 'Free Dictionary' } : null;
+  return defs.length ? { word: e.word, phonetic: e.phonetic || e.phonetics?.find((p) => p.text)?.text, pos: e.meanings?.[0]?.partOfSpeech, defs, src: 'Free Dictionary', lang: 'en' } : null;
 }
 
 const cache = new Map();
@@ -384,7 +389,8 @@ function speakWord(word, lang) {
   speechSynthesis.speak(u);
 }
 
-function wordSheet(rawWord, { lang = 'es', doc, context, onReadFrom } = {}) {
+function wordSheet(rawWord, { lang: lang0 = 'es', doc, context, onReadFrom } = {}) {
+  let lang = lang0;
   const word = cleanWord(rawWord);
   if (!word) return;
   state.counters.lookups++;
@@ -408,6 +414,7 @@ function wordSheet(rawWord, { lang = 'es', doc, context, onReadFrom } = {}) {
       if (fromBtn) fromBtn.onclick = () => { close(); onReadFrom(); };
       const res = await lookup(word, lang);
       const body = s.querySelector('[data-body]');
+      if (res?.lang && res.lang !== lang) { lang = res.lang; s.querySelector('.lang-pill').textContent = lang.toUpperCase(); }
       if (res) {
         s.querySelector('[data-phon]').textContent = [res.phonetic, res.pos].filter(Boolean).join(' · ');
         body.innerHTML = `<ol class="defs">${res.defs.map((d, i) => `<li class="rise" style="--i:${i}">${d.pos && i && d.pos !== res.defs[i - 1].pos ? `<em>${esc(d.pos)}</em> ` : ''}${esc(d.d)}${d.ex ? `<span class="ex">${esc(d.ex)}</span>` : ''}</li>`).join('')}</ol><small class="src">Fuente: ${res.src}</small>`;
@@ -464,6 +471,7 @@ async function route() {
   const h = location.hash || '#/';
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   $$('.sheet-root').forEach((s) => s.remove());
+  document.body.classList.remove('sheet-open');
   for (const [re, fn] of routes) {
     const m = h.match(re);
     if (!m) continue;
@@ -485,7 +493,7 @@ function renderNav(name) {
   const key = NAV_VIEWS[name];
   nav.hidden = !key;
   if (!key) return;
-  const item = (k, href, icon, label) => `<a href="${href}" class="nav-i ${key === k ? 'on' : ''}" aria-label="${label}">${icon}${key === k ? `<span>${label}</span>` : ''}</a>`;
+  const item = (k, href, icon, label) => `<a href="${href}" class="nav-i ${key === k ? 'on' : ''}" aria-label="${label}" ${key === k ? 'aria-current="page"' : ''}>${icon}</a>`;
   nav.innerHTML = `<div class="nav-pill">
       ${item('home', '#/home', IC.home, 'Inicio')}
       ${item('lib', '#/biblioteca', IC.lib, 'Biblioteca')}
@@ -498,16 +506,14 @@ function renderNav(name) {
 // ============================================================ SPLASH
 function renderSplash() {
   view.innerHTML = `<section class="splash">
-    <div class="brand rise" style="--i:0"><b>Lec</b>tio</div>
+    <div class="brand rise" style="--i:0"><img src="icons/icon.svg" alt=""><span><b>Lec</b>tio</span></div>
     <h1 class="splash-h"><b class="rise" style="--i:1">Lectura guiada</b><span class="rise" style="--i:2">con tu búho</span></h1>
     <div class="splash-owl">${owl('owl-hero')}</div>
     <p class="splash-p rise" style="--i:4">La forma fácil de leer escuchando a tu bot lector</p>
-    <button class="btn-start rise" style="--i:5" data-start><span>Comenzar a leer</span><i class="dots"><b></b><b></b><b></b></i></button>
+    <div class="splash-load rise" style="--i:5"><i></i></div>
   </section>`;
-  $('[data-start]').onclick = (e) => {
-    e.currentTarget.classList.add('go');
-    setTimeout(() => (location.hash = '#/home'), 650);
-  };
+  const t = setTimeout(() => location.replace('#/home'), 2000);
+  cleanup = () => clearTimeout(t);
 }
 
 // ============================================================ HOME
@@ -522,7 +528,6 @@ function ring(p, colorA, colorB = '#0001', size = 44, sw = 5) {
 
 function renderHome() {
   const cont = continueDocs();
-  const last = cont[0] || state.docs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   const d = day();
   const earned = MEDALS.filter((m) => state.medals[m.id]);
   const mm = Math.floor(d.secs / 60), ss = String(d.secs % 60).padStart(2, '0');
@@ -530,27 +535,26 @@ function renderHome() {
     <header class="home-top">
       <a href="#/perfil" class="chip-btn rise" style="--i:0">PERFIL</a>
       <div class="home-title">
-        <small class="px rise" style="--i:1">LECTURA CON BOT</small>
         <h1 class="mega"><span class="rise" style="--i:2">LECTIO</span><span class="rise" style="--i:3">BÚHO</span></h1>
       </div>
     </header>
     <div class="home-meta rise" style="--i:4">
       <p>${state.docs.length} documentos<br>en tu biblioteca</p>
-      <a href="#/logros" class="face-stack">${(earned.length ? earned.slice(-4) : MEDALS.slice(0, 3)).map((m) => `<span class="${state.medals[m.id] ? '' : 'locked'}">${medalSVG(m, { sparkle: false })}</span>`).join('')}</a>
+      <a href="#/logros" class="face-stack" aria-label="Logros">${(earned.length ? earned.slice(-4) : MEDALS.slice(0, 3)).map((m) => `<span class="${state.medals[m.id] ? '' : 'locked'}">${medalSVG(m, { sparkle: false })}</span>`).join('')}</a>
     </div>
 
-    <div class="bento">
+    <div class="bento" aria-hidden="false">
       <i class="b b1 tile-soft pop" style="--i:1"></i>
-      <button class="b b2 pill-soft pop" style="--i:2" data-toggle aria-label="Animación"><i class="knob"><i></i></i><i class="knob2"></i></button>
+      <i class="b b2 pill-soft pop" style="--i:2"><i class="knob"><i></i></i><i class="knob2"></i></i>
       <i class="b b3 tile-soft light pop" style="--i:3"></i>
-      <button class="b b4 pill-peach pop" style="--i:4" data-go="#/diccionario"><i class="ball"></i><span class="px">PALABRAS</span></button>
-      <a class="b b5 stack-blue pop" style="--i:5" href="#/biblioteca"><i></i><i></i><span class="px">BIBLIOTECA</span></a>
-      <button class="b b6 circle-play pop" style="--i:6" data-resume><span class="px">${last ? 'LEER' : 'SUBIR'}</span></button>
-      <button class="b b7 pill-orange pop" style="--i:7" data-pdf><i class="updown"><svg viewBox="0 0 24 24"><path d="M12 4l5 6H7zM12 20l-5-6h10z" fill="#fff"/></svg></i><span class="px">PDF</span></button>
-      <button class="b b8 pill-green pop" style="--i:8" data-link><span class="px">LINK</span><i class="ball dark"></i></button>
+      <i class="b b4 pill-peach pop" style="--i:4"><i class="ball"></i></i>
+      <i class="b b5 stack-blue pop" style="--i:5"><i></i><i></i></i>
+      <button class="b b6 circle-play pop" style="--i:6" data-new aria-label="Nueva lectura"><span class="px">NUEVA<br>LECTURA</span></button>
+      <i class="b b7 pill-orange pop" style="--i:7"><i class="updown"><svg viewBox="0 0 24 24"><path d="M12 4l5 6H7zM12 20l-5-6h10z" fill="#fff"/></svg></i></i>
+      <i class="b b8 pill-green pop" style="--i:8"><i class="ball dark"></i></i>
       <i class="b b9 ball-dark pop" style="--i:9"></i>
-      <a class="b b10 hex-cube pop" style="--i:10" href="#/logros" aria-label="Logros"><svg viewBox="0 0 100 100"><path d="M50 4 93 28v44L50 96 7 72V28z" fill="#2F6B4F"/><path d="M50 4 93 28 50 52 7 28z" fill="#6FA88A"/><path d="M50 52v44L7 72V28z" fill="#1E4734"/></svg></a>
-      <a class="b b11 mix pop" style="--i:11" href="#/estadisticas"><i class="half"></i><i class="diamond"></i><i class="half r"></i><span class="px">STATS</span></a>
+      <i class="b b10 hex-cube pop" style="--i:10"><svg viewBox="0 0 100 100"><path d="M50 4 93 28v44L50 96 7 72V28z" fill="#2F6B4F"/><path d="M50 4 93 28 50 52 7 28z" fill="#6FA88A"/><path d="M50 52v44L7 72V28z" fill="#1E4734"/></svg></i>
+      <i class="b b11 mix pop" style="--i:11"><i class="half"></i><i class="diamond"></i><i class="half r"></i></i>
       <i class="b b12 tile-soft light pop" style="--i:12"></i>
     </div>
 
@@ -563,33 +567,32 @@ function renderHome() {
         <div class="mini-list">${cont.slice(1, 4).map((doc, i) => `
           <a class="mini-doc rise" style="--i:${9 + i}" href="#/leer/${doc.id}">
             ${ring(pct(doc), color(folderOf(doc.folderId)).c, '#0000000d', 42, 5)}
-            <div><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'Enlace' : 'Texto'}</small></div>
+            <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'Enlace' : 'Texto'}</small></div>
             <span class="go">${IC.chev}</span>
           </a>`).join('')}</div>` : `
         <div class="empty-card rise" style="--i:8">
           <div class="empty-owl">${owlFace('#E6EEFF')}</div>
-          <p>Aún no has empezado ninguna lectura. Abre un documento de tu biblioteca o sube un PDF.</p>
-          <div class="row"><button class="btn primary sm" data-pdf2>Subir PDF</button><a class="btn ghost sm" href="#/biblioteca">Ver biblioteca</a></div>
+          <p>Aún no has empezado ninguna lectura. Toca <b>Nueva lectura</b> o abre un documento de tu biblioteca.</p>
+          <div class="row"><a class="btn ghost sm" href="#/biblioteca">Ver biblioteca</a></div>
         </div>`}
-    </section>
-
-    <section class="home-sec">
-      <h3 class="sec-h rise" style="--i:12">Explorar</h3>
-      <div class="tiles">
-        ${tile('#/biblioteca', 'BIBLIOTECA', '<i class="tl-folder y"></i><i class="tl-folder b"></i>', 13)}
-        ${tile('#/diccionario', 'PALABRAS', '<i class="tl-letter">A</i><i class="tl-letter b">z</i><i class="tl-letter c">ñ</i>', 14)}
-        ${tile('#/estadisticas', 'PROGRESO', '<i class="tl-bar" style="--h:40%"></i><i class="tl-bar" style="--h:70%"></i><i class="tl-bar on" style="--h:95%"></i><i class="tl-bar" style="--h:55%"></i>', 15)}
-        ${tile('#/logros', 'LOGROS', medalSVG(MEDALS[9], { sparkle: false }), 16)}
-        ${tile('#/perfil', 'PERFIL', owlFace('#FFE7B8'), 17)}
-      </div>
     </section>
   </section>`;
 
-  $('[data-resume]').onclick = () => (last ? (location.hash = '#/leer/' + last.id) : pickPdf());
-  $$('[data-pdf], [data-pdf2]').forEach((b) => (b.onclick = () => pickPdf()));
-  $('[data-link]').onclick = () => addLinkSheet();
-  $$('[data-go]').forEach((b) => (b.onclick = () => (location.hash = b.dataset.go)));
-  $('[data-toggle]').onclick = (e) => e.currentTarget.classList.toggle('on');
+  $('[data-new]').onclick = () => newReadingSheet();
+}
+
+function newReadingSheet() {
+  openSheet(`<h3 class="sh-title">Nueva lectura</h3>
+    <p class="sh-text">¿Qué quieres que lea el búho?</p>
+    <div class="new-opts">
+      <button class="new-opt pdf" data-o="pdf"><span>${IC.pdf}</span><b>Subir PDF</b><small>Elige un archivo de tu dispositivo</small></button>
+      <button class="new-opt link" data-o="link"><span>${IC.link}</span><b>Pegar enlace</b><small>Un artículo o página web</small></button>
+    </div>`, {
+    onMount(s, close) {
+      s.querySelector('[data-o=pdf]').onclick = () => { close(); pickPdf(); };
+      s.querySelector('[data-o=link]').onclick = () => { close(); setTimeout(() => addLinkSheet(), 330); };
+    },
+  });
 }
 
 function resumeCard(doc, i) {
@@ -601,10 +604,6 @@ function resumeCard(doc, i) {
     <div class="resume-bar"><i style="--p:${p}%"></i></div>
     <div class="resume-foot"><span class="dot-num sm">${p}%</span><small>palabra ${fmt(doc.pos || 0)} de ${fmt(doc.wordCount)}</small><span class="resume-play">${IC.play}</span></div>
   </a>`;
-}
-
-function tile(href, label, art, i) {
-  return `<a class="tile rise" style="--i:${i}" href="${href}"><div class="tile-art">${art}</div><span class="px">${label}</span></a>`;
 }
 
 // ============================================================ BIBLIOTECA
@@ -628,8 +627,8 @@ function folderCard(f, i) {
 function renderLibrary() {
   view.innerHTML = `<section class="library">
     <header class="lib-head">
-      <h1 class="lib-title rise" style="--i:0">Biblioteca</h1>
-      <div class="lib-meta rise" style="--i:1"><span>${state.folders.length} carpetas</span><button class="round-btn beige" data-new aria-label="Nueva carpeta">${IC.plus}</button></div>
+      <div><h1 class="lib-title rise" style="--i:0">Biblioteca</h1><p class="lib-count rise" style="--i:1">${state.folders.length} ${state.folders.length === 1 ? 'carpeta' : 'carpetas'}</p></div>
+      <button class="round-btn beige rise" style="--i:1" data-new aria-label="Nueva carpeta">${IC.plus}</button>
     </header>
     <div class="lib-actions rise" style="--i:2">
       <button class="chip" data-pdf>${IC.pdf} Subir PDF</button>
@@ -643,7 +642,7 @@ function renderLibrary() {
   attachLongPress($('.folders'), '.folder', (el) => { const f = state.folders.find((x) => x.id === el.dataset.fid); f && folderSheet(f); });
 }
 
-const EMOJIS = ['📚', '🧠', '📰', '⭐', '🧪', '🌍', '💡', '🎨', '🎧', '🦉', '✈️', '🍳', '⚽', '🎬', '💼', '❤️'];
+const EMOJIS = ['📚', '📖', '📝', '🧠', '📰', '⭐', '🧪', '🔬', '🧮', '🌍', '🗺️', '💡', '🎨', '🎭', '🎵', '🎧', '🦉', '🐾', '🌱', '🌸', '☕', '🍳', '⚽', '🏃', '🎬', '🎮', '💼', '💻', '💰', '📈', '🏛️', '⚖️', '🩺', '🚀', '✈️', '🏠', '❤️', '😂', '🔖', '📁'];
 function folderSheet(f) {
   const editing = !!f;
   let col = f?.color ?? Math.floor(Math.random() * FOLDER_COLORS.length), emo = f?.emoji ?? '📁';
@@ -765,9 +764,10 @@ async function renderReader(id) {
   view.innerHTML = `<section class="reader theme-${theme}">
     <header class="rd-top">
       <button class="round-btn" data-back aria-label="Volver">${IC.back}</button>
-      <div class="rd-title"><small class="px" data-meta></small><b>${esc(doc.title)}</b></div>
+      <div class="rd-title"><small class="px" data-meta></small></div>
       <button class="round-btn" data-aa aria-label="Texto">Aa</button>
     </header>
+    <h1 class="rd-h1 rise" style="--i:0">${esc(doc.title)}</h1>
     <div class="bot rise" style="--i:1">
       <div class="bot-owl">${owlFace('#FFE7B8')}</div>
       <div class="bot-bubble" data-bot>Toca ▶ y leo contigo. Mantén presionada una palabra para ver su significado.</div>
@@ -781,7 +781,8 @@ async function renderReader(id) {
     <footer class="player">
       <div class="pl-prog"><input type="range" min="0" max="1000" value="0" data-range aria-label="Progreso"><div class="pl-labels"><span data-pc>0%</span><span data-left></span></div></div>
       <div class="pl-row">
-        <button class="pl-chip" data-rate>${state.settings.rate}x</button>
+        <div class="rate-wrap"><button class="pl-chip" data-rate aria-haspopup="menu" aria-expanded="false">${state.settings.rate}x</button>
+          <div class="rate-menu" role="menu" hidden>${[0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => `<button role="menuitemradio" data-r="${r}">${r}x</button>`).join('')}</div></div>
         <button class="pl-btn" data-rew aria-label="Frase anterior">${IC.rew}</button>
         <button class="pl-play" data-play aria-label="Reproducir">${IC.play}</button>
         <button class="pl-btn" data-fwd aria-label="Frase siguiente">${IC.fwd}</button>
@@ -814,7 +815,7 @@ async function renderReader(id) {
     $('[data-pc]').textContent = (doc.done && cur === 0 ? 100 : p) + '%';
     const mins = Math.max(0, Math.round((words.length - cur) / (165 * state.settings.rate)));
     $('[data-left]').textContent = mins ? `≈ ${mins} min restantes` : 'casi terminas';
-    if (!range.matches(':active')) range.value = Math.round((cur / Math.max(1, words.length - 1)) * 1000);
+    if (!range.matches(':active')) { range.value = Math.round((cur / Math.max(1, words.length - 1)) * 1000); range.style.setProperty('--p', range.value / 10 + '%'); }
   }
 
   let lastScroll = 0;
@@ -959,17 +960,24 @@ async function renderReader(id) {
   $('[data-fwd]').onclick = () => { let k = cur + 1; while (k < words.length && !(isEnd(words[k - 1].t) || words[k - 1].p !== words[k].p)) k++; jump(k); };
   $('[data-pp]').onclick = () => jump(pages[page - 1]?.[0] ?? 0);
   $('[data-np]').onclick = () => jump(pages[page + 1]?.[0] ?? cur);
-  range.oninput = () => { const i = Math.round((range.value / 1000) * (words.length - 1)); $('[data-pc]').textContent = Math.round((i / Math.max(1, words.length - 1)) * 100) + '%'; };
+  range.oninput = () => { range.style.setProperty('--p', range.value / 10 + '%'); const i = Math.round((range.value / 1000) * (words.length - 1)); $('[data-pc]').textContent = Math.round((i / Math.max(1, words.length - 1)) * 100) + '%'; };
   range.onchange = () => jump(Math.round((range.value / 1000) * (words.length - 1)));
-  $('[data-rate]').onclick = (e) => {
-    const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
-    state.settings.rate = rates[(rates.indexOf(state.settings.rate) + 1) % rates.length];
-    e.currentTarget.textContent = state.settings.rate + 'x';
+  const rateBtn = $('[data-rate]'), rateMenu = $('.rate-menu');
+  const markRate = () => $$('[data-r]', rateMenu).forEach((b) => { const on = +b.dataset.r === state.settings.rate; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const toggleRate = (open) => { rateMenu.hidden = !open; rateBtn.setAttribute('aria-expanded', open); if (open) markRate(); };
+  rateBtn.onclick = (e) => { e.stopPropagation(); toggleRate(rateMenu.hidden); };
+  $$('[data-r]', rateMenu).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    state.settings.rate = +b.dataset.r;
+    rateBtn.textContent = state.settings.rate + 'x';
     if (state.settings.rate >= 1.5 && playing) state.counters.fast++;
     save();
+    toggleRate(false);
     if (playing) speakFrom(cur);
     updateMeta();
-  };
+  }));
+  const outside = () => toggleRate(false);
+  document.addEventListener('click', outside);
   $('[data-voice]').onclick = () => voiceSheet(lang, () => playing && speakFrom(cur));
   $('[data-aa]').onclick = () => textSheet((fs, th) => { text.style.setProperty('--fs', fs + 'px'); $('.reader').className = `reader theme-${th}${playing ? ' speaking' : ''}`; });
   $('[data-back]').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/home'));
@@ -989,15 +997,16 @@ async function renderReader(id) {
   renderPage(page);
   requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
 
-  cleanup = () => { if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
+  cleanup = () => { document.removeEventListener('click', outside); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
 }
 
 function voiceSheet(lang, after) {
   loadVoices();
-  const list = voices.filter((v) => v.lang.toLowerCase().startsWith(lang));
+  const seen = new Set();
+  const list = voices.filter((v) => v.lang.toLowerCase().startsWith(lang) && !seen.has(v.name) && seen.add(v.name));
   const curV = pickVoice(lang);
   openSheet(`<h3 class="sh-title">Voz del búho</h3><p class="sh-text">Voces disponibles en ${lang === 'en' ? 'inglés' : 'español'} en este dispositivo.</p>
-    <div class="voice-list">${list.length ? list.map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><b>${esc(v.name)}</b><small>${v.lang}${v.localService ? '' : ' · en línea'}</small></button>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}</div>`, {
+    <div class="voice-list scroll-y">${list.length ? list.map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><b>${esc(v.name)}</b><small>${v.lang}${v.localService ? '' : ' · en línea'}</small></button>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}</div>`, {
     onMount(s, close) {
       $$('[data-v]', s).forEach((b) => (b.onclick = () => {
         state.settings.voices[lang] = b.dataset.v; save();
@@ -1072,20 +1081,20 @@ function renderStats() {
     </div>
     <div class="grid2">
       <div class="card rise" style="--i:2"><div class="card-head"><span class="ci">🔥</span><b>Minutos</b></div>
-        <div class="card-split"><div><b class="count" data-to="${minToday}">0</b><small>de ${goal} hoy</small></div>${ring(Math.min(100, (minToday / goal) * 100), '#F4511E', '#FDE3DA', 74, 9)}</div></div>
-      <div class="card rise" style="--i:3"><div class="card-head"><span class="ci">💧</span><b>Lecturas</b></div>
+        <div class="card-split"><div><b class="count" data-to="${minToday}">0</b><small>de ${goal} min hoy</small></div>${ring(Math.min(100, (minToday / goal) * 100), '#F4511E', '#FDE3DA', 74, 9)}</div></div>
+      <div class="card rise" style="--i:3"><div class="card-head"><span class="ci">📚</span><b>Lecturas</b></div>
         <div class="card-split"><div><b class="count" data-to="${done}">0</b><small>de ${state.docs.length} terminadas</small></div>${ring(state.docs.length ? (done / state.docs.length) * 100 : 0, '#13B5F5', '#D7F2FD', 74, 9)}</div></div>
       <div class="card rise" style="--i:4"><div class="card-head"><span class="ci">🌙</span><b>Racha</b></div>
         <div class="card-split"><div><b class="count" data-to="${st}">0</b><small>${st === 1 ? 'día' : 'días'}</small></div>
         <div class="mini-bars">${last7.map((s, i) => `<i class="${i === 6 ? 'on' : ''}" style="--h:${Math.max(10, (s / m7) * 100)}%;--d:${i * 50}ms"></i>`).join('')}</div></div></div>
       <div class="card rise" style="--i:5"><div class="card-head"><span class="ci">📖</span><b>Vocabulario</b></div>
-        <div class="card-split"><div><b class="count" data-to="${state.words.length}">0</b><small>palabras</small></div>
+        <div class="card-split"><div><b class="count" data-to="${state.words.length}">0</b><small>${state.words.length === 1 ? 'palabra' : 'palabras'}</small></div>
         <svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none"><defs><linearGradient id="spg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22B33A" stop-opacity=".35"/><stop offset="1" stop-color="#22B33A" stop-opacity="0"/></linearGradient></defs><path d="${line} L100 48 L0 48Z" fill="url(#spg)"/><path class="spark-l" d="${line}" fill="none" stroke="#22B33A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" pathLength="1"/></svg></div></div>
     </div>
     <div class="card totals rise" style="--i:6">
-      <div><b>${fmt(tt.words)}</b><small>palabras totales</small></div>
-      <div><b>${Math.round(tt.secs / 60)}</b><small>minutos totales</small></div>
-      <div><b>${Object.keys(state.medals).length}</b><small>medallas</small></div>
+      <div><b>${fmt(tt.words)}</b><small>Palabras totales</small></div>
+      <div><b>${Math.round(tt.secs / 60)}</b><small>Minutos totales</small></div>
+      <div><b>${Object.keys(state.medals).length}</b><small>Medallas</small></div>
     </div>
   </section>`;
 
@@ -1105,17 +1114,15 @@ function countUp() {
 }
 
 // ============================================================ DICCIONARIO
-let dictFilter = 'all';
 function renderDictionary() {
-  const list = state.words.filter((w) => dictFilter === 'all' || w.lang === dictFilter);
+  const list = state.words;
   view.innerHTML = `<section class="dictionary">
     <h1 class="page-title rise" style="--i:0">Diccionario</h1>
-    <p class="page-sub rise" style="--i:1">${state.words.length} palabras guardadas en tu diccionario personal</p>
+    <p class="page-sub rise" style="--i:1">${state.words.length} ${state.words.length === 1 ? 'palabra guardada' : 'palabras guardadas'} en tu diccionario personal</p>
     <form class="search rise" style="--i:2" data-search>
-      ${IC.dict}<input name="q" placeholder="Busca cualquier palabra…" autocomplete="off">
-      <select name="lang" aria-label="Idioma"><option value="es">ES</option><option value="en">EN</option></select>
+      ${IC.dict}<input name="q" placeholder="Busca cualquier palabra…" autocomplete="off" enterkeyhint="search" aria-label="Palabra">
+      <button class="search-btn" type="submit">Buscar</button>
     </form>
-    <div class="seg rise" style="--i:3">${[['all', 'Todas'], ['es', 'Español'], ['en', 'Inglés']].map(([k, l]) => `<button class="${dictFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
     <div class="word-list">${list.length ? list.map((w, i) => `
       <button class="word-card rise" style="--i:${i + 4};--wc:${['#FFC928', '#3E86F5', '#FF9F1A', '#C6B3F6', '#FF6B63', '#3DCB82'][i % 6]}" data-w="${w.id}">
         <div class="wc-top"><b>${esc(w.word)}</b><span class="lang-pill">${w.lang.toUpperCase()}</span></div>
@@ -1123,8 +1130,7 @@ function renderDictionary() {
         ${w.docTitle ? `<small>${IC.bookmark} ${esc(w.docTitle)}</small>` : ''}
       </button>`).join('') : `<div class="empty-card rise" style="--i:4"><div class="empty-owl">${owlFace('#EFE7FF')}</div><p>Mientras lees, mantén presionada una palabra para ver su significado y guardarla aquí.</p></div>`}</div>
   </section>`;
-  $('[data-search]').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); const q = String(f.get('q')).trim(); if (q) wordSheet(q.split(/\s+/)[0], { lang: f.get('lang') }); };
-  $$('[data-f]').forEach((b) => (b.onclick = () => { dictFilter = b.dataset.f; renderDictionary(); }));
+  $('[data-search]').onsubmit = (e) => { e.preventDefault(); const q = String(new FormData(e.target).get('q')).trim(); if (q) wordSheet(q.split(/\s+/)[0], { lang: 'es' }); };
   $$('[data-w]').forEach((b) => (b.onclick = () => savedWordSheet(state.words.find((w) => w.id === b.dataset.w))));
 }
 
@@ -1170,17 +1176,34 @@ function renderProfile() {
     </a>
     <div class="card settings rise" style="--i:3">
       <h3>Ajustes</h3>
+      <button class="set" data-dark role="switch" aria-checked="${!!state.settings.dark}"><span>${IC.moon} Modo oscuro</span><i class="switch ${state.settings.dark ? 'on' : ''}"><i></i></i></button>
       <label class="set"><span>Nombre</span><input class="field sm" data-name value="${esc(state.user.name)}" maxlength="20"></label>
       <label class="set"><span>Meta diaria</span><select class="field sm" data-goal>${[10, 15, 20, 30, 45, 60].map((g) => `<option ${g === state.settings.goal ? 'selected' : ''} value="${g}">${g} min</option>`).join('')}</select></label>
       <button class="set" data-voice-es><span>Voz en español</span><small>${esc(pickVoice('es')?.name || 'Predeterminada')}</small></button>
       <button class="set" data-voice-en><span>Voz en inglés</span><small>${esc(pickVoice('en')?.name || 'Predeterminada')}</small></button>
-      <button class="set" data-text><span>Texto del lector</span><small>${state.settings.fontSize}px · ${state.settings.theme}</small></button>
+      <button class="set" data-text><span>Texto del lector</span><small>${state.settings.fontSize}px · ${{ light: 'Claro', sepia: 'Sepia', dark: 'Noche' }[state.settings.theme]}</small></button>
+    </div>
+    <div class="card settings rise" style="--i:4">
+      <h3>Respaldo</h3>
+      <p class="set-note">Guarda una copia de tus documentos, palabras, estadísticas y medallas, o restáurala en otro dispositivo.</p>
+      <button class="set" data-export><span>${IC.download} Exportar backup</span><small>.json</small></button>
+      <button class="set" data-import><span>${IC.upload} Cargar backup</span><small>Reemplaza los datos</small></button>
       <button class="set danger" data-reset><span>Borrar todos mis datos</span></button>
     </div>
     <p class="foot px">LECTIO · v1.0</p>
   </section>`;
   $('[data-name]').onchange = (e) => { state.user.name = e.target.value.trim() || 'Lector'; save(); renderProfile(); };
   $('[data-goal]').onchange = (e) => { state.settings.goal = +e.target.value; save(); };
+  $('[data-dark]').onclick = (e) => {
+    state.settings.dark = !state.settings.dark;
+    if (state.settings.dark && state.settings.theme === 'light') state.settings.theme = 'dark';
+    if (!state.settings.dark && state.settings.theme === 'dark') state.settings.theme = 'light';
+    save(); applyDark();
+    e.currentTarget.setAttribute('aria-checked', state.settings.dark);
+    e.currentTarget.querySelector('.switch').classList.toggle('on', state.settings.dark);
+  };
+  $('[data-export]').onclick = exportBackup;
+  $('[data-import]').onclick = importBackup;
   $('[data-voice-es]').onclick = () => voiceSheet('es', renderProfile);
   $('[data-voice-en]').onclick = () => voiceSheet('en', renderProfile);
   $('[data-text]').onclick = () => textSheet(() => {});
@@ -1191,6 +1214,49 @@ function renderProfile() {
       location.reload();
     }
   };
+}
+
+// ============================================================ modo oscuro y respaldo
+function applyDark() {
+  document.body.classList.toggle('dark', !!state.settings.dark);
+  $('meta[name=theme-color]').content = state.settings.dark ? '#101015' : '#F7F5EE';
+}
+
+async function exportBackup() {
+  const contents = {};
+  for (const d of state.docs) contents[d.id] = await idbGet('doc:' + d.id);
+  const data = { app: 'lectio', version: 1, exportedAt: new Date().toISOString(), state, contents };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lectio-backup-${dayKey()}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('💾 Backup exportado');
+}
+
+function importBackup() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json,.json';
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { toast('Ese archivo no es un backup válido.'); return; }
+    if (data?.app !== 'lectio' || data.state?.v !== 1 || !Array.isArray(data.state.docs)) { toast('Ese archivo no es un backup de Lectio.'); return; }
+    const ok = await confirmSheet('¿Cargar backup?', `Se reemplazarán tus datos actuales por ${data.state.docs.length} documentos y ${data.state.words?.length || 0} ${data.state.words?.length === 1 ? 'palabra' : 'palabras'} del ${new Date(data.exportedAt).toLocaleDateString('es-MX')}.`, 'Cargar');
+    if (!ok) return;
+    for (const d of state.docs) await idbDel('doc:' + d.id);
+    for (const [id, c] of Object.entries(data.contents || {})) if (c?.paras) await idbSet('doc:' + id, c);
+    for (const k of Object.keys(state)) delete state[k];
+    Object.assign(state, data.state);
+    save(true);
+    applyDark();
+    toast('✅ Backup cargado');
+    renderProfile();
+  };
+  input.click();
 }
 
 // ============================================================ LOGROS
@@ -1234,6 +1300,7 @@ function medalDetail(m) {
 // ============================================================ arranque
 addEventListener('hashchange', route);
 await seed();
+applyDark();
 streak();
 route();
 
