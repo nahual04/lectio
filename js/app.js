@@ -488,7 +488,32 @@ async function route() {
   location.hash = '#/home';
 }
 
+function renderSide(name) {
+  const side = $('#side');
+  side.hidden = name === 'splash';
+  document.body.classList.toggle('has-side', name !== 'splash');
+  if (side.hidden) return;
+  const key = name === 'logros' ? 'medals' : NAV_VIEWS[name] || '';
+  const tt = totals();
+  const item = (k, href, icon, label) => `<a href="${href}" class="side-i ${key === k ? 'on' : ''}" ${key === k ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></a>`;
+  side.innerHTML = `<a href="#/home" class="side-brand"><img src="icons/icon.svg" alt=""><span><b>Lec</b>tio</span></a>
+    <button class="side-new" data-side-new>${IC.plus}<span>Nueva lectura</span></button>
+    <nav class="side-nav">
+      ${item('home', '#/home', IC.home, 'Inicio')}
+      ${item('lib', '#/biblioteca', IC.lib, 'Biblioteca')}
+      ${item('dict', '#/diccionario', IC.dict, 'Palabras')}
+      ${item('stats', '#/estadisticas', IC.stats, 'Progreso')}
+      ${item('medals', '#/logros', MEDAL_IC, 'Logros')}
+    </nav>
+    <div class="side-today"><small>Hoy</small><b class="dot-num sm">${fmt(day().words)}</b><small>palabras leídas</small></div>
+    <a href="#/perfil" class="side-user ${key === 'profile' ? 'on' : ''}"><span class="side-av">${owlFace()}</span><span><b>${esc(state.user.name)}</b><small>Nivel ${1 + Math.floor(tt.words / 2000)} · ${Object.keys(state.medals).length} medallas</small></span></a>`;
+  side.querySelector('[data-side-new]').onclick = () => newReadingSheet();
+}
+
+const MEDAL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M8 3h8l-2 6h-4zM9 9l-3 -6M15 9l3-6"/><circle cx="12" cy="15" r="6"/><path d="M12 12.2l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="currentColor" stroke="none"/></svg>';
+
 function renderNav(name) {
+  renderSide(name);
   const nav = $('#nav');
   const key = NAV_VIEWS[name];
   nav.hidden = !key;
@@ -771,6 +796,7 @@ async function renderReader(id) {
     <div class="bot rise" style="--i:1">
       <div class="bot-owl">${owlFace('#FFE7B8')}</div>
       <div class="bot-bubble" data-bot>Toca ▶ y leo contigo. Mantén presionada una palabra para ver su significado.</div>
+    <div class="kbd-help"><b>Atajos</b><span><kbd>Espacio</kbd> leer / pausa</span><span><kbd>←</kbd><kbd>→</kbd> frase</span><span><kbd>+</kbd><kbd>−</kbd> velocidad</span><span><kbd>Re Pág</kbd><kbd>Av Pág</kbd> página</span><span>Clic derecho en una palabra: diccionario</span></div>
     </div>
     <article class="rd-text" data-text style="--fs:${state.settings.fontSize}px" lang="${lang}"></article>
     <div class="rd-pager">
@@ -994,10 +1020,26 @@ async function renderReader(id) {
     wordSheet(words[i].t, { lang, doc, context: ctx, onReadFrom: () => { jump(i); play(); } });
   });
 
+  // atajos de teclado (escritorio)
+  const onKeys = (e) => {
+    if (e.target.closest?.('input, select, textarea, [contenteditable]') || $('.sheet-root') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
+    const setRate = (d) => { const i = Math.max(0, Math.min(rates.length - 1, rates.indexOf(state.settings.rate) + d)); if (rates[i] === state.settings.rate) return; state.settings.rate = rates[i]; rateBtn.textContent = rates[i] + 'x'; save(); if (playing) speakFrom(cur); updateMeta(); toast(`Velocidad ${rates[i]}x`, 1200); };
+    if (e.code === 'Space' || e.key === 'k') { e.preventDefault(); $('[data-play]').click(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); $('[data-rew]').click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); $('[data-fwd]').click(); }
+    else if (e.key === 'PageUp') { e.preventDefault(); $('[data-pp]').click(); }
+    else if (e.key === 'PageDown') { e.preventDefault(); $('[data-np]').click(); }
+    else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') setRate(1);
+    else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') setRate(-1);
+    else if (e.key === 'Escape') $('[data-back]').click();
+  };
+  document.addEventListener('keydown', onKeys);
+
   renderPage(page);
   requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
 
-  cleanup = () => { document.removeEventListener('click', outside); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
+  cleanup = () => { document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
 }
 
 function voiceSheet(lang, after) {
