@@ -1,7 +1,7 @@
-import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=5';
-import { owl, owlFace } from './owl.js?v=5';
-import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=5';
-import { SAMPLES } from './samples.js?v=5';
+import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=7';
+import { owl, owlFace } from './owl.js?v=7';
+import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=7';
+import { SAMPLES } from './samples.js?v=7';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -38,6 +38,12 @@ const IC = {
   image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15.5l-5-5L5 20"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5.5C5.5 4.3 8.6 4.3 11 5.8V19c-2.4-1.4-5.5-1.4-8 0zM21 5.5c-2.5-1.2-5.6-1.2-8 .3V19c2.4-1.4 5.5-1.4 8 0z"/></svg>',
   scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h11a2 2 0 012 2V7h-4M7 3.5a2 2 0 00-2 2V18a2.5 2.5 0 002.5 2.5H18M7 3.5a2 2 0 012 2V18a2.5 2.5 0 01-2.5 2.5M9.5 9h6M9.5 12.5h6M9.5 16h4"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  word: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8l5 5V20a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20V4a1.5 1.5 0 011-1.5z"/><path d="M8 11l1.3 6 2.7-5 2.7 5L16 11"/></svg>',
+  sheet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 9v11.5"/></svg>',
+  slides: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M9 8.5v4l3.5-2z"/></svg>',
+  epub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4.5A2 2 0 017 2.5h12v16H7a2 2 0 00-2 2z"/><path d="M5 20.5a2 2 0 002 1h12v-3"/><path d="M9 7h6"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -130,13 +136,19 @@ function detectLang(text) {
   return b > a ? 'en' : 'es';
 }
 
-async function createDoc({ title, paras, type, source, folderId, lang }) {
-  paras = paras.map((p) => p.replace(/\s+/g, ' ').trim()).filter((p) => p.length > 0);
+async function createDoc({ title, paras, images = [], type, source, folderId, lang }) {
+  const keep = [], map = [];
+  paras.forEach((p, i) => { map[i] = keep.length; const t = String(p).replace(/\s+/g, ' ').trim(); if (t) keep.push(t); });
+  map[paras.length] = keep.length;
+  images = images.filter((im) => im.blob || im.src).slice(0, 80).map((im) => ({ ...im, at: map[Math.max(0, Math.min(paras.length, im.at | 0))] ?? keep.length }));
+  paras = keep;
+  const simp = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '');
+  if (paras.length > 1 && title && simp(paras[0]) === simp(title)) { paras.shift(); images = images.map((im) => ({ ...im, at: Math.max(0, im.at - 1) })); }
   if (!paras.length) throw new Error('No se encontró texto legible.');
   const id = uid();
   const wordCount = paras.reduce((n, p) => n + p.split(' ').length, 0);
   const doc = { id, title: title || 'Sin título', type, source: source || '', folderId: folderId || state.folders[0].id, lang: lang || detectLang(paras.join(' ')), wordCount, pos: 0, createdAt: Date.now(), lastOpened: 0, done: false };
-  await idbSet('doc:' + id, { paras });
+  await idbSet('doc:' + id, images.length ? { paras, images } : { paras });
   state.docs.push(doc);
   save();
   checkMedals();
@@ -149,6 +161,53 @@ async function seed() {
   for (const s of SAMPLES) await createDoc({ ...s, type: 'text', source: 'Lectio' });
   save(true);
 }
+
+// ---------- tipos de documento
+const TYPES = {
+  pdf: ['PDF', 'PDF', 'pdf'], link: ['Enlace', 'WEB', 'link'], text: ['Texto', 'TXT', 'text'], image: ['Imagen', 'IMG', 'image'],
+  word: ['Word', 'DOC', 'word'], sheet: ['Excel', 'XLS', 'sheet'], slides: ['Presentación', 'PPT', 'slides'], epub: ['Libro', 'EPUB', 'epub'], file: ['Archivo', 'FILE', 'text'],
+};
+const tinfo = (t) => { const [label, short, ic] = TYPES[t] || TYPES.text; return { label, short, ic: IC[ic] || IC.text }; };
+
+// ---------- librerías bajo demanda
+const libs = {};
+function loadScript(src, global) {
+  libs[src] ??= new Promise((ok, ko) => {
+    if (window[global]) return ok(window[global]);
+    const sc = document.createElement('script');
+    sc.src = src; sc.onload = () => ok(window[global]); sc.onerror = () => { delete libs[src]; ko(new Error('No se pudo cargar un componente. Revisa tu conexión.')); };
+    document.head.append(sc);
+  });
+  return libs[src];
+}
+const loadJSZip = () => loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip');
+const loadXLSX = () => loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+const loadMammoth = () => loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js', 'mammoth');
+
+// ---------- utilidades de extracción: párrafos + imágenes en orden
+const BLOCK_TXT = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,figcaption,dt,dd,td,th,caption';
+const JUNK_IMG = /\.svg(\?|#|$)|pixel|spacer|blank\.gif|logo|icon|avatar|sprite|badge|emoji|gravatar|doubleclick|googleads|adserver|tracking|1x1/i;
+async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
+// recorre un HTML y saca párrafos e imágenes en el orden en que aparecen
+async function htmlToBlocks(rootEl, { resolveImg, minWords = 1 } = {}) {
+  const paras = [], images = [];
+  const els = rootEl.querySelectorAll(BLOCK_TXT + ',img');
+  for (const el of els) {
+    if (el.tagName === 'IMG') {
+      if (images.length >= 60) continue;
+      const w = +el.getAttribute('width') || 0, h = +el.getAttribute('height') || 0;
+      if ((w && w < 80) || (h && h < 80)) continue;
+      try { const im = await resolveImg?.(el); if (im) images.push({ ...im, at: paras.length, alt: (el.getAttribute('alt') || '').trim().slice(0, 200) }); } catch {}
+      continue;
+    }
+    if (el.querySelector(BLOCK_TXT)) continue; // lo leeremos en sus hijos
+    if (el.closest('nav, footer, script, style, noscript, aside, form')) continue;
+    const t = el.textContent.replace(/\s+/g, ' ').trim();
+    if (t && t.split(' ').length >= minWords) paras.push(t);
+  }
+  return { paras, images };
+}
+const blobImage = async (b) => (b && b.size > 2500 ? { blob: b } : null);
 
 // ---------- PDF
 let pdfjs;
@@ -216,6 +275,7 @@ async function extractPdf(file, onProgress) {
   const lib = await loadPdfjs();
   const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
   const out = lineFeeder();
+  const images = [], seenImg = new Set();
   let ocrPages = 0;
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
@@ -230,15 +290,21 @@ async function extractPdf(file, onProgress) {
     if (line) lines.push(line);
     const chars = lines.join('').replace(/\s/g, '').length;
     // ¿la página es una imagen (escaneada o con texto dentro de imágenes)?
-    let hasImage = false;
-    if (chars < 200) {
-      try {
-        const ops = await page.getOperatorList();
-        const IMG = [lib.OPS.paintImageXObject, lib.OPS.paintInlineImageXObject, lib.OPS.paintImageXObjectRepeat, lib.OPS.paintJpegXObject].filter(Boolean);
-        hasImage = ops.fnArray.some((f) => IMG.includes(f));
-      } catch {}
+    let hasImage = false, imgIds = [];
+    try {
+      const ops = await page.getOperatorList();
+      const IMG = [lib.OPS.paintImageXObject, lib.OPS.paintImageXObjectRepeat, lib.OPS.paintJpegXObject].filter(Boolean);
+      ops.fnArray.forEach((f, k) => { if (IMG.includes(f)) { hasImage = true; if (typeof ops.argsArray[k]?.[0] === 'string') imgIds.push(ops.argsArray[k][0]); } });
+    } catch {}
+    const scanned = chars < 25 || (hasImage && chars < 200);
+    if (!scanned && imgIds.length && images.length < 60) {
+      for (const oid of [...new Set(imgIds)]) {
+        if (seenImg.has(oid) || images.length >= 60) continue;
+        seenImg.add(oid);
+        try { const b = await pdfImageBlob(page, oid); if (b) images.push({ blob: b, at: out.paras.length }); } catch {}
+      }
     }
-    if (chars < 25 || (hasImage && chars < 200)) {
+    if (scanned) {
       onProgress?.(p, pdf.numPages, 'ocr', 0);
       const vp1 = page.getViewport({ scale: 1 });
       const scale = Math.min(3, 2200 / Math.max(vp1.width, vp1.height));
@@ -258,50 +324,256 @@ async function extractPdf(file, onProgress) {
   let title = '';
   try { title = (await pdf.getMetadata())?.info?.Title || ''; } catch {}
   if (!title || title.length < 3 || /untitled|microsoft word/i.test(title)) title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
-  return { title, paras, ocrPages };
+  return { title, paras, images, ocrPages };
+}
+
+// convierte un objeto de imagen de pdf.js en JPEG (omite adornos pequeños)
+async function pdfImageBlob(page, oid) {
+  const store = oid.startsWith('g_') ? page.commonObjs : page.objs;
+  const img = await Promise.race([new Promise((r) => store.get(oid, r)), new Promise((r) => setTimeout(() => r(null), 3000))]);
+  if (!img || img.width < 120 || img.height < 120 || img.width * img.height < 40000) return null;
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  if (img.bitmap) ctx.drawImage(img.bitmap, 0, 0, c.width, c.height);
+  else if (img.data && (img.kind === 2 || img.kind === 3)) {
+    const src = document.createElement('canvas'); src.width = img.width; src.height = img.height;
+    const id = src.getContext('2d').createImageData(img.width, img.height);
+    if (img.kind === 3) id.data.set(img.data.subarray(0, id.data.length));
+    else for (let i = 0, j = 0; j < id.data.length; i += 3, j += 4) { id.data[j] = img.data[i]; id.data[j + 1] = img.data[i + 1]; id.data[j + 2] = img.data[i + 2]; id.data[j + 3] = 255; }
+    src.getContext('2d').putImageData(id, 0, 0);
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+  } else return null;
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
 }
 
 async function extractImages(files, onProgress) {
   const out = lineFeeder();
+  const images = [];
   for (let i = 0; i < files.length; i++) {
     onProgress?.(i + 1, files.length, 0);
     const c = await fileToCanvas(files[i]);
+    const k = Math.min(1, 1600 / Math.max(c.width, c.height));
+    const small = document.createElement('canvas'); small.width = Math.round(c.width * k); small.height = Math.round(c.height * k);
+    small.getContext('2d').drawImage(c, 0, 0, small.width, small.height);
+    images.push({ blob: await new Promise((r) => small.toBlob(r, 'image/jpeg', 0.85)), at: out.paras.length });
     out.feed(await ocrLines(c, (k) => onProgress?.(i + 1, files.length, k)));
   }
   const title = files[0].name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
-  return { title: files.length > 1 ? `${title} (+${files.length - 1})` : title, paras: out.end() };
+  return { title: files.length > 1 ? `${title} (+${files.length - 1})` : title, paras: out.end(), images };
+}
+
+// ---------- Word, Excel, PowerPoint, ePub, OpenDocument, texto, HTML, RTF
+const baseName = (f) => f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
+const extOf = (f) => (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+
+async function extractDocx(file) {
+  const mammoth = await loadMammoth();
+  const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+  const d = new DOMParser().parseFromString(value, 'text/html');
+  const r = await htmlToBlocks(d.body, { resolveImg: async (img) => (/^data:/.test(img.src) ? blobImage(await dataUrlToBlob(img.src)) : null) });
+  const h = d.querySelector('h1, h2')?.textContent.trim();
+  return { ...r, title: h && h.length < 120 ? h : baseName(file) };
+}
+
+async function extractSheet(file) {
+  const X = await loadXLSX();
+  const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+  const paras = [];
+  for (const name of wb.SheetNames) {
+    const rows = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: false, raw: false });
+    if (!rows.length) continue;
+    if (wb.SheetNames.length > 1) paras.push(`Hoja ${name}.`);
+    for (const row of rows.slice(0, 3000)) {
+      const cells = row.map((c) => String(c ?? '').trim()).filter(Boolean);
+      if (cells.length) paras.push(cells.join(', ') + (/[.!?]$/.test(cells.at(-1)) ? '' : '.'));
+    }
+  }
+  return { title: baseName(file), paras, images: [] };
+}
+
+const xmlDoc = (t) => new DOMParser().parseFromString(t, 'application/xml');
+const zipPath = (base, rel) => { const parts = (base.replace(/[^/]*$/, '') + rel).split('/'); const out = []; for (const p of parts) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); } return out.join('/'); };
+const zipBlob = async (zip, path) => { const f = zip.file(decodeURIComponent(path)) || zip.file(path); return f ? blobImage(await f.async('blob')) : null; };
+
+async function extractPptx(file) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => +a.match(/(\d+)\.xml$/)[1] - +b.match(/(\d+)\.xml$/)[1]);
+  const paras = [], images = [];
+  for (const sn of slides) {
+    const x = xmlDoc(await zip.file(sn).async('text'));
+    const relsF = zip.file(sn.replace('slides/', 'slides/_rels/') + '.rels');
+    const rels = {};
+    if (relsF) for (const r of xmlDoc(await relsF.async('text')).getElementsByTagName('Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+    for (const b of x.getElementsByTagName('a:blip')) {
+      const t = rels[b.getAttribute('r:embed')];
+      if (t && images.length < 60 && !/\.(emf|wmf|svg)$/i.test(t)) { const im = await zipBlob(zip, zipPath(sn, t)); if (im) images.push({ ...im, at: paras.length }); }
+    }
+    for (const p of x.getElementsByTagName('a:p')) {
+      const t = [...p.getElementsByTagName('a:t')].map((n) => n.textContent).join('').trim();
+      if (t) paras.push(t);
+    }
+  }
+  return { title: paras[0]?.length < 100 ? paras[0] : baseName(file), paras, images };
+}
+
+async function extractOdt(file) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const x = xmlDoc(await zip.file('content.xml').async('text'));
+  const paras = [], images = [];
+  for (const el of x.getElementsByTagName('*')) {
+    if (el.tagName === 'text:p' || el.tagName === 'text:h') {
+      if (el.getElementsByTagName('text:p').length) continue;
+      const t = el.textContent.replace(/\s+/g, ' ').trim();
+      if (t) paras.push(t);
+    } else if (el.tagName === 'draw:image' && images.length < 60) {
+      const h = el.getAttribute('xlink:href');
+      if (h && !/^https?:/.test(h)) { const im = await zipBlob(zip, h); if (im) images.push({ ...im, at: paras.length }); }
+    }
+  }
+  return { title: baseName(file), paras, images };
+}
+
+async function extractEpub(file, onProgress) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const opfPath = xmlDoc(await zip.file('META-INF/container.xml').async('text')).getElementsByTagName('rootfile')[0].getAttribute('full-path');
+  const opf = xmlDoc(await zip.file(opfPath).async('text'));
+  const items = {};
+  for (const it of opf.getElementsByTagName('item')) items[it.getAttribute('id')] = it.getAttribute('href');
+  const spine = [...opf.getElementsByTagName('itemref')].map((r) => items[r.getAttribute('idref')]).filter(Boolean);
+  const paras = [], images = [];
+  for (let k = 0; k < spine.length; k++) {
+    onProgress?.(k + 1, spine.length);
+    const path = zipPath(opfPath, spine[k]);
+    const f = zip.file(decodeURIComponent(path)) || zip.file(path);
+    if (!f) continue;
+    const d = new DOMParser().parseFromString(await f.async('text'), 'text/html');
+    const r = await htmlToBlocks(d.body, { resolveImg: (img) => (images.length + 1 < 60 ? zipBlob(zip, zipPath(path, img.getAttribute('src') || '')) : null) });
+    r.images.forEach((im) => images.push({ ...im, at: im.at + paras.length }));
+    paras.push(...r.paras);
+  }
+  const title = opf.getElementsByTagName('dc:title')[0]?.textContent.trim();
+  return { title: title || baseName(file), paras, images };
+}
+
+function rtfToText(rtf) {
+  return rtf
+    .replace(/\\'([0-9a-f]{2})/gi, (_, h) => new TextDecoder('windows-1252').decode(new Uint8Array([parseInt(h, 16)])))
+    .replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode(n < 0 ? 65536 + +n : +n))
+    .replace(/\{\\\*[^{}]*\}/g, '')
+    .replace(/\{\\(fonttbl|colortbl|stylesheet|info|pict)[^]*?\}\}?/g, '')
+    .replace(/\\par[d]?\b ?/g, '\n\n')
+    .replace(/\\line\b ?/g, '\n')
+    .replace(/\\[a-z]+-?\d* ?/gi, '')
+    .replace(/[{}]/g, '');
+}
+
+async function extractTextFile(file) {
+  const ext = extOf(file);
+  const raw = await file.text();
+  if (/^html?$|^xhtml$/.test(ext)) {
+    const d = new DOMParser().parseFromString(raw, 'text/html');
+    const r = await htmlToBlocks(d.querySelector('article, main') || d.body, { resolveImg: async (img) => { const s = img.getAttribute('src') || ''; return /^data:/.test(s) ? blobImage(await dataUrlToBlob(s)) : /^https?:/.test(s) && !JUNK_IMG.test(s) ? { src: s } : null; } });
+    return { ...r, title: d.title || baseName(file) };
+  }
+  if (ext === 'md' || ext === 'markdown') { const r = mdToBlocks(raw, '', 1); return { ...r, title: (raw.match(/^#\s+(.+)$/m) || [])[1] || baseName(file) }; }
+  const text = ext === 'rtf' ? rtfToText(raw) : raw;
+  const blocks = /\n\s*\n/.test(text) ? text.split(/\n\s*\n/) : text.split(/\n/);
+  return { title: baseName(file), paras: blocks.map((b) => b.replace(/\s+/g, ' ').trim()).filter(Boolean), images: [] };
+}
+
+const FILE_ACCEPT = '.pdf,.docx,.xlsx,.xls,.xlsm,.ods,.csv,.tsv,.pptx,.odt,.odp,.epub,.txt,.md,.markdown,.rtf,.html,.htm,.xhtml,.json,image/*,application/pdf';
+async function extractFile(files, status) {
+  const images = files.filter((f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name));
+  const file = files.find((f) => !images.includes(f));
+  if (!file) { const r = await extractImages(images, (i, n, k) => status(`Leyendo texto de la imagen${n > 1 ? ` ${i} de ${n}` : ''}${k ? ` · ${Math.round(k * 100)}%` : ''}`)); return { ...r, type: 'image', source: images[0].name }; }
+  const ext = extOf(file);
+  status(`Leyendo ${file.name}…`);
+  let r, type = 'file';
+  if (ext === 'pdf' || file.type === 'application/pdf') {
+    r = await extractPdf(file, (p, n, mode, k) => status(mode === 'ocr' ? `Leyendo la imagen de la página ${p} de ${n}${k ? ` · ${Math.round(k * 100)}%` : ''}` : `Procesando página ${p} de ${n}`));
+    type = 'pdf';
+  } else if (ext === 'docx') { r = await extractDocx(file); type = 'word'; }
+  else if (/^(xlsx|xls|xlsm|ods|csv|tsv)$/.test(ext)) { r = await extractSheet(file); type = 'sheet'; }
+  else if (ext === 'pptx') { r = await extractPptx(file); type = 'slides'; }
+  else if (ext === 'odt') { r = await extractOdt(file); type = 'word'; }
+  else if (ext === 'odp') { r = await extractOdt(file); type = 'slides'; }
+  else if (ext === 'epub') { r = await extractEpub(file, (k, n) => status(`Leyendo capítulo ${k} de ${n}`)); type = 'epub'; }
+  else if (ext === 'doc' || ext === 'ppt') throw new Error(`Los archivos .${ext} antiguos no se pueden leer. Guárdalo como .${ext}x o PDF.`);
+  else if (/^(txt|md|markdown|rtf|html|htm|xhtml|json|csv|log)$/.test(ext) || /^text\//.test(file.type)) { r = await extractTextFile(file); type = 'text'; }
+  else throw new Error('Ese tipo de archivo todavía no es compatible.');
+  if (r.images?.some((im) => im.src)) r.images = await filterRemoteImages(r.images);
+  return { ...r, type, source: file.name };
 }
 
 function pickPdf(folderId) {
   const input = $('#file-pdf');
   input.value = '';
+  input.accept = FILE_ACCEPT;
   input.onchange = async () => {
     const files = [...input.files];
     if (!files.length) return;
-    const pdfFile = files.find((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-    const images = files.filter((f) => /^image\//.test(f.type));
-    const t = toast(`<span class="spin"></span> ${pdfFile ? 'Leyendo PDF…' : 'Leyendo imagen…'}`, 600000);
-    const pc = (k) => (k ? ` · ${Math.round(k * 100)}%` : '');
+    const t = toast(`<span class="spin"></span> Leyendo archivo…`, 600000);
     try {
-      let res, type;
-      if (pdfFile) {
-        res = await extractPdf(pdfFile, (p, n, mode, k) => (t.innerHTML = `<span class="spin"></span> ${mode === 'ocr' ? `Leyendo la imagen de la página ${p} de ${n}${pc(k)}` : `Procesando página ${p} de ${n}`}`));
-        type = 'pdf';
-      } else if (images.length) {
-        res = await extractImages(images, (i, n, k) => (t.innerHTML = `<span class="spin"></span> Leyendo texto de la imagen${n > 1 ? ` ${i} de ${n}` : ''}${pc(k)}`));
-        type = 'image';
-      } else throw new Error('Elige un PDF o una imagen.');
-      const doc = await createDoc({ title: res.title, paras: res.paras, type, source: (pdfFile || images[0]).name, folderId: folderId || 'f-leer' });
+      const res = await extractFile(files, (msg) => (t.innerHTML = `<span class="spin"></span> ${esc(msg)}`));
+      const doc = await createDoc({ title: res.title, paras: res.paras, images: res.images, type: res.type, source: res.source, folderId: folderId || 'f-leer' });
       t.remove();
-      toast(type === 'image' ? '🖼️ Texto de la imagen añadido a tu biblioteca' : res.ocrPages ? `📄 PDF añadido · ${res.ocrPages} ${res.ocrPages === 1 ? 'página leída' : 'páginas leídas'} desde imagen` : '📄 PDF añadido a tu biblioteca', 3500);
+      const imgs = res.images?.length ? ` con ${res.images.length} ${res.images.length === 1 ? 'imagen' : 'imágenes'}` : '';
+      toast(res.ocrPages ? `📄 ${tinfo(res.type).label} en tu biblioteca · ${res.ocrPages} ${res.ocrPages === 1 ? 'página leída' : 'páginas leídas'} desde imagen` : `📄 ${tinfo(res.type).label} en tu biblioteca${imgs}`, 3500);
       location.hash = '#/leer/' + doc.id;
     } catch (e) {
       t.remove();
       console.error(e);
-      toast('No se pudo leer el archivo. ' + esc(e.message || ''), 4500);
+      toast('No se pudo leer el archivo. ' + esc(e.message || ''), 5000);
     }
   };
   input.click();
+}
+
+// descarta imágenes remotas que no cargan, son pequeñas o muy alargadas
+async function filterRemoteImages(images) {
+  const ok = await Promise.all(images.map((im) => !im.src ? true : new Promise((res) => {
+    const i = new Image();
+    const t = setTimeout(() => res(true), 5000); // si tarda, la dejamos (se oculta sola si falla)
+    i.referrerPolicy = 'no-referrer';
+    i.onload = () => { clearTimeout(t); const w = i.naturalWidth, h = i.naturalHeight; res(w >= 120 && h >= 100 && w / h < 3.5 && h / w < 3.5); };
+    i.onerror = () => { clearTimeout(t); res(false); };
+    i.src = im.src;
+  })));
+  return images.filter((_, k) => ok[k]);
+}
+
+// markdown → párrafos + imágenes (en orden)
+function mdToBlocks(md, base = '', minWords = 4) {
+  const paras = [], images = [];
+  const abs = (u) => { try { return new URL(u, base || undefined).href; } catch { return /^https?:/.test(u) ? u : ''; } };
+  const U = String.raw`\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)`; // URL que admite paréntesis
+  const IMG = new RegExp(String.raw`!\[([^\]]*)\]` + U, 'g');
+  const LINKED_IMG = new RegExp(String.raw`\[\s*!\[[^\]]*\]` + U + String.raw`\s*\]` + U, 'g');
+  const LINK = new RegExp(String.raw`\[((?:[^\[\]]|\[[^\]]*\])*)\]` + U, 'g');
+  for (const block of md.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/)) {
+    for (const m of block.matchAll(IMG)) {
+      const src = abs(m[2]);
+      if (src && /^https?:/.test(src) && !JUNK_IMG.test(src) && images.length < 40 && !images.some((x) => x.src === src)) images.push({ src, alt: m[1].replace(/^Image\s*\d+:?\s*/i, '').trim().slice(0, 200), at: paras.length });
+    }
+    const lines = block.split('\n').filter((l) => l.trim());
+    if (lines.length && lines.filter((l) => /^\s*\|/.test(l)).length / lines.length > 0.5) continue; // tablas (fichas, infobox)
+    const t = block
+      .replace(LINKED_IMG, '')
+      .replace(IMG, '')
+      .replace(LINK, '$1')
+      .replace(/\[\d+\]|\[nota \d+\]|\[cita requerida\]/gi, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*\-+]\s+/gm, '').replace(/^\s*-{3,}\s*$/gm, '').replace(/[*_`>|]/g, '').replace(/\s+/g, ' ').trim();
+    if (t && t.split(' ').length >= minWords && !/^(=+|-+)$/.test(t) && /\p{L}{3}/u.test(t) && !/\.(jpe?g|png|gif|svg|webp|tiff?)\)?\s*$/i.test(t)) paras.push(t);
+  }
+  return { paras, images };
 }
 
 function mdToParas(md) {
@@ -322,16 +594,16 @@ async function fetchLink(url) {
       const txt = await r.text();
       const title = (txt.match(/^Title:\s*(.+)$/m) || [])[1];
       const body = txt.split(/Markdown Content:\s*/)[1] ?? txt;
-      const paras = mdToParas(body);
-      if (paras.length) return { title: title || new URL(url).hostname, paras };
+      const { paras, images } = mdToBlocks(body, url);
+      if (paras.length) return { title: title || new URL(url).hostname, paras, images };
     }
   } catch {}
   const r = await fetch(url);
   const html = await r.text();
   const d = new DOMParser().parseFromString(html, 'text/html');
   const root = d.querySelector('article, main') || d.body;
-  const paras = $$('h1, h2, h3, p, li', root).map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.split(' ').length >= 4);
-  return { title: d.title || new URL(url).hostname, paras };
+  const { paras, images } = await htmlToBlocks(root, { minWords: 4, resolveImg: (img) => { try { const src = new URL(img.getAttribute('src') || '', url).href; return /^https?:/.test(src) && !JUNK_IMG.test(src) ? { src } : null; } catch { return null; } } });
+  return { title: d.title || new URL(url).hostname, paras, images };
 }
 
 function addLinkSheet(folderId) {
@@ -353,8 +625,10 @@ function addLinkSheet(folderId) {
         btn.disabled = true;
         btn.innerHTML = '<span class="spin"></span> Extrayendo texto…';
         try {
-          const { title, paras } = await fetchLink(url);
-          const doc = await createDoc({ title, paras, type: 'link', source: url, folderId: f.get('folder') });
+          btn.innerHTML = '<span class="spin"></span> Extrayendo texto e imágenes…';
+          const { title, paras, images: raw = [] } = await fetchLink(url);
+          const images = await filterRemoteImages(raw);
+          const doc = await createDoc({ title, paras, images, type: 'link', source: url, folderId: f.get('folder') });
           close();
           toast('🔗 Enlace añadido');
           location.hash = '#/leer/' + doc.id;
@@ -469,13 +743,13 @@ async function lookup(word, lang = 'es') {
 
 const cleanWord = (t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 
-function speakWord(word, lang) {
+function speakWord(word, lang, { voice, pitch } = {}) {
   if (!('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(word);
   u.lang = lang === 'en' ? 'en-US' : 'es-MX';
-  const v = pickVoice(lang);
-  if (v) u.voice = v;
-  u.pitch = state.settings.pitch?.[lang] ?? 1;
+  const v = (voice && voices.find((x) => x.name === voice)) || pickVoice(lang);
+  if (v) { u.voice = v; u.lang = v.lang; }
+  u.pitch = pitch ?? state.settings.pitch?.[lang] ?? 1;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
@@ -537,15 +811,20 @@ let voices = [];
 function loadVoices() { voices = speechSynthesis?.getVoices?.() || []; }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 // voces del idioma + voces multilingües (también leen español)
+// voces de efectos o sintetizadores antiguos que suenan robóticas
+const ROBOTIC = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Deranged|Hysterical|Pipe Organ)\b|espeak|eloquence|\bDesktop\b|\bcompact\b/i;
+const voiceRank = (v) => (/natural|neural|premium|enhanced|mejorad|siri/i.test(v.name) ? 0 : /google|online/i.test(v.name) ? 1 : 2);
 function voicesFor(lang) {
   const seen = new Set();
-  return voices.filter((v) => (v.lang.toLowerCase().replace('_', '-').startsWith(lang) || /multilingual|multilingüe/i.test(v.name)) && !seen.has(v.name) && seen.add(v.name));
+  const all = voices.filter((v) => (v.lang.toLowerCase().replace('_', '-').startsWith(lang) || /multilingual|multilingüe/i.test(v.name)) && !seen.has(v.name) && seen.add(v.name));
+  const good = all.filter((v) => !ROBOTIC.test(v.name));
+  return (good.length ? good : all).sort((a, b) => voiceRank(a) - voiceRank(b));
 }
 function pickVoice(lang) {
   if (!voices.length) loadVoices();
   const pref = state.settings.voices[lang];
   const list = voicesFor(lang);
-  return list.find((v) => v.name === pref) || list.find((v) => /natural|premium|enhanced|google/i.test(v.name) && v.localService) || list.find((v) => v.localService) || list[0] || null;
+  return list.find((v) => v.name === pref) || list.find((v) => voiceRank(v) === 0) || list.find((v) => v.localService) || list[0] || null;
 }
 
 // ============================================================ router
@@ -689,7 +968,7 @@ function renderHome() {
         <div class="mini-list">${cont.slice(1, 4).map((doc, i) => `
           <a class="mini-doc rise" style="--i:${9 + i}" href="#/leer/${doc.id}">
             ${ring(pct(doc), color(folderOf(doc.folderId)).c, '#0000000d', 42, 5)}
-            <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'Enlace' : doc.type === 'image' ? 'Imagen' : 'Texto'}</small></div>
+            <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${tinfo(doc.type).label}</small></div>
             <span class="go">${IC.chev}</span>
           </a>`).join('')}</div>` : `
         <div class="empty-card rise" style="--i:8">
@@ -707,7 +986,7 @@ function newReadingSheet() {
   openSheet(`<h3 class="sh-title">Nueva lectura</h3>
     <p class="sh-text">¿Qué quieres que lea el búho?</p>
     <div class="new-opts">
-      <button class="new-opt pdf" data-o="pdf"><span>${IC.pdf}</span><b>Subir PDF o imagen</b><small>Leo también el texto dentro de fotos y escaneos</small></button>
+      <button class="new-opt pdf" data-o="pdf"><span>${IC.pdf}</span><b>Subir archivo</b><small>PDF, Word, Excel, PowerPoint, ePub, imágenes, texto…</small></button>
       <button class="new-opt link" data-o="link"><span>${IC.link}</span><b>Pegar enlace</b><small>Un artículo o página web</small></button>
     </div>`, {
     onMount(s, close) {
@@ -721,7 +1000,7 @@ function resumeCard(doc, i) {
   const f = folderOf(doc.folderId);
   const p = pct(doc);
   return `<a class="resume rise" style="--i:${i};--fc:${color(f).c}" href="#/leer/${doc.id}">
-    <div class="resume-top"><span class="type-chip">${doc.type === 'pdf' ? IC.pdf + ' PDF' : doc.type === 'link' ? IC.link + ' ENLACE' : doc.type === 'image' ? IC.image + ' IMAGEN' : IC.text + ' TEXTO'}</span><span class="px small">${f.emoji} ${esc(f.name)}</span></div>
+    <div class="resume-top"><span class="type-chip">${tinfo(doc.type).ic} ${tinfo(doc.type).label.toUpperCase()}</span><span class="px small">${f.emoji} ${esc(f.name)}</span></div>
     <h4>${esc(doc.title)}</h4>
     <div class="resume-bar"><i style="--p:${p}%"></i></div>
     <div class="resume-foot"><span class="dot-num sm">${p}%</span><small>palabra ${fmt(doc.pos || 0)} de ${fmt(doc.wordCount)}</small><span class="resume-play">${IC.play}</span></div>
@@ -738,7 +1017,7 @@ function folderCard(f, i) {
     <div class="f-back"></div>
     <div class="f-papers">${(papers.length ? papers : [null, null]).map((d, k) => `
       <div class="paper ${d ? '' : 'ghost'}" style="--r:${rot[k]}deg;left:${xs[k]};--k:${k}">
-        ${d ? `<i class="p-type ${d.type}">${d.type === 'pdf' ? 'PDF' : d.type === 'link' ? 'WEB' : d.type === 'image' ? 'IMG' : 'TXT'}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>` : '<span class="p-lines"><i></i><i></i><i></i></span>'}
+        ${d ? `<i class="p-type ${d.type}">${tinfo(d.type).short}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>` : '<span class="p-lines"><i></i><i></i><i></i></span>'}
       </div>`).join('')}</div>
     <div class="f-front"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 12 Q0 6 6 6 H48 C58 6 60 0 70 0 H100 V40 H0Z" fill="var(--c)"/></svg></div>
     <div class="f-info"><b>${esc(f.name)}</b><small>${docs.length} ${docs.length === 1 ? 'elemento' : 'elementos'}</small></div>
@@ -753,7 +1032,7 @@ function renderLibrary() {
       <button class="round-btn beige rise" style="--i:1" data-new aria-label="Nueva carpeta">${IC.plus}</button>
     </header>
     <div class="lib-actions rise" style="--i:2">
-      <button class="chip" data-pdf>${IC.pdf} Subir PDF o imagen</button>
+      <button class="chip" data-pdf>${IC.upload} Subir archivo</button>
       <button class="chip" data-link>${IC.link} Añadir enlace</button>
     </div>
     <div class="folders">${state.folders.map((f, i) => folderCard(f, i)).join('')}</div>
@@ -819,11 +1098,11 @@ function renderFolder(fid) {
       <button class="round-btn" data-edit aria-label="Editar">${IC.more}</button>
     </header>
     <div class="fv-hero rise" style="--i:0"><span class="fv-emoji">${f.emoji}</span><div><h1>${esc(f.name)}</h1><small>${docs.length} ${docs.length === 1 ? 'elemento' : 'elementos'}</small></div></div>
-    <div class="lib-actions rise" style="--i:1"><button class="chip" data-pdf>${IC.pdf} Subir PDF o imagen</button><button class="chip" data-link>${IC.link} Añadir enlace</button></div>
+    <div class="lib-actions rise" style="--i:1"><button class="chip" data-pdf>${IC.upload} Subir archivo</button><button class="chip" data-link>${IC.link} Añadir enlace</button></div>
     <div class="doc-list">${docs.length ? docs.map((d, i) => `
       <div class="doc-row rise" style="--i:${i + 2}">
         <a class="doc-main" href="#/leer/${d.id}">
-          <span class="doc-ic ${d.type}">${d.type === 'pdf' ? IC.pdf : d.type === 'link' ? IC.link : d.type === 'image' ? IC.image : IC.text}</span>
+          <span class="doc-ic ${d.type}">${tinfo(d.type).ic}</span>
           <div class="doc-txt"><b>${esc(d.title)}</b><small>${d.done ? '✓ Terminado' : d.lastOpened ? `${pct(d)}% leído` : 'Sin empezar'} · ${fmt(d.wordCount)} palabras</small><span class="doc-bar"><i style="width:${pct(d)}%"></i></span></div>
         </a>
         <button class="icon-btn" data-menu="${d.id}" aria-label="Opciones">${IC.more}</button>
@@ -861,8 +1140,26 @@ async function renderReader(id) {
   if (!doc || !content) { toast('Documento no encontrado'); location.hash = '#/home'; return; }
 
   const words = [];
-  content.paras.forEach((p, pi) => p.split(' ').forEach((t) => t && words.push({ t, p: pi })));
+  String(doc.title || '').split(/\s+/).forEach((t) => t && words.push({ t, p: -1 }));
+  const T = words.length; // el búho empieza leyendo el título
+  const paraStart = [];
+  content.paras.forEach((p, pi) => { paraStart[pi] = words.length; p.split(' ').forEach((t) => t && words.push({ t, p: pi })); });
   doc.wordCount = words.length;
+  if (doc.posV !== 2) { if (doc.pos > 0) doc.pos += T; doc.posV = 2; }
+  // imágenes del documento, agrupadas por el párrafo antes del que aparecen
+  const imgsBefore = new Map();
+  (content.images || []).forEach((im, k) => { const at = Math.max(0, Math.min(content.paras.length, im.at | 0)); if (!imgsBefore.has(at)) imgsBefore.set(at, []); imgsBefore.get(at).push({ ...im, k }); });
+  const urls = new Map();
+  const srcOf = (im) => { if (!im.blob) return im.src; if (!urls.has(im.k)) urls.set(im.k, URL.createObjectURL(im.blob)); return urls.get(im.k); };
+  const figHtml = (p, measure) => {
+    const list = imgsBefore.get(p);
+    if (!list?.length) return '';
+    if (measure) return `<figure class="rd-fig" data-before="${p}"></figure>`;
+    const img = (im) => `<img data-fig="${im.k}" src="${esc(srcOf(im) || '')}" alt="${esc(im.alt || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`;
+    return list.length === 1
+      ? `<figure class="rd-fig">${img(list[0])}</figure>`
+      : `<figure class="rd-fig rd-gal"><div class="gal">${list.map(img).join('')}</div><small class="gal-n">${list.length} imágenes · desliza</small></figure>`;
+  };
   const isEnd = (t) => /[.!?…]["”»)\]]*$/.test(t);
   let pages = [[0, words.length]];
   const layout = () => (state.settings.layout === 'scroll' ? 'scroll' : 'book');
@@ -888,13 +1185,22 @@ async function renderReader(id) {
         </div>
         <small class="px" data-meta></small>
       </div>
+      <button class="round-btn" data-find aria-label="Buscar en la lectura">${IC.dict}</button>
       <button class="round-btn" data-aa aria-label="Texto">Aa</button>
+      <div class="rd-find" hidden>
+        <span class="rf-ic">${IC.dict}</span>
+        <input type="search" data-q placeholder="Buscar palabras en esta lectura" enterkeyhint="search" autocomplete="off">
+        <small class="px" data-fc></small>
+        <button data-fp aria-label="Resultado anterior">${IC.up}</button>
+        <button data-fn aria-label="Resultado siguiente">${IC.down}</button>
+        <button data-fx aria-label="Cerrar búsqueda">${IC.close}</button>
+      </div>
     </header>
-    <h1 class="rd-h1 rise" style="--i:0">${esc(doc.title)}</h1>
+    <h1 class="rd-h1 rise" style="--i:0" data-h1>${words.slice(0, T).map((w, i) => `<span class="w" data-i="${i}">${esc(w.t)}</span>`).join(' ')}</h1>
     <div class="bot rise" style="--i:1">
       <div class="bot-owl">${owlFace('#FFE7B8')}</div>
       <div class="bot-bubble" data-bot>Toca ▶ y leo contigo. Mantén presionada una palabra para ver su significado.</div>
-    <div class="kbd-help"><b>Atajos</b><span><kbd>Espacio</kbd> leer / pausa</span><span><kbd>←</kbd><kbd>→</kbd> frase</span><span><kbd>+</kbd><kbd>−</kbd> velocidad</span><span><kbd>Re Pág</kbd><kbd>Av Pág</kbd> página</span><span>Clic derecho en una palabra: diccionario</span></div>
+    <div class="kbd-help"><b>Atajos</b><span><kbd>Espacio</kbd> leer / pausa</span><span><kbd>←</kbd><kbd>→</kbd> frase</span><span><kbd>+</kbd><kbd>−</kbd> velocidad</span><span><kbd>Re Pág</kbd><kbd>Av Pág</kbd> página</span><span><kbd>⌘</kbd>/<kbd>Ctrl</kbd><kbd>F</kbd> buscar</span><span>Clic derecho en una palabra: diccionario</span></div>
     </div>
     <article class="rd-text" data-text style="--fs:${state.settings.fontSize}px" lang="${lang}"></article>
     <div class="rd-pager">
@@ -915,17 +1221,28 @@ async function renderReader(id) {
     </footer>
   </section>`;
 
-  const text = $('[data-text]'), bot = $('[data-bot]'), range = $('[data-range]');
+  const text = $('[data-text]'), bot = $('[data-bot]'), range = $('[data-range]'), root = $('.reader');
+  let spanAt = [];
 
   function renderPage(p) {
     page = Math.max(0, Math.min(pages.length - 1, p));
     const [a, b] = pages[page];
     let html = '', para = -1;
-    for (let i = a; i < b; i++) {
-      if (words[i].p !== para) { if (para !== -1) html += '</p>'; html += `<p style="--pi:${Math.min(i - a, 30)}">`; para = words[i].p; }
+    for (let i = Math.max(a, T); i < b; i++) {
+      if (words[i].p !== para) {
+        if (para !== -1) html += '</p>';
+        if (paraStart[words[i].p] === i) html += figHtml(words[i].p);
+        html += `<p style="--pi:${Math.min(i - a, 30)}">`; para = words[i].p;
+      }
       html += `<span class="w${i < cur ? ' read' : ''}${i === cur ? ' cur' : ''}" data-i="${i}">${esc(words[i].t)}</span> `;
     }
-    text.innerHTML = html + '</p>';
+    if (para !== -1) html += '</p>';
+    if (b >= words.length) html += figHtml(content.paras.length);
+    text.innerHTML = html;
+    $$('[data-h1] .w').forEach((sp) => { const i = +sp.dataset.i; sp.classList.toggle('read', i < cur); sp.classList.toggle('cur', i === cur); });
+    spanAt = [];
+    $$('.w', root).forEach((sp) => (spanAt[+sp.dataset.i] = sp));
+    markHits();
     text.classList.remove('turn'); void text.offsetWidth; text.classList.add('turn');
     const book = layout() === 'book';
     $('.rd-h1').hidden = book && page > 0;
@@ -939,7 +1256,7 @@ async function renderReader(id) {
 
   function updateMeta() {
     const p = Math.round((cur / Math.max(1, words.length - 1)) * 100);
-    $('[data-meta]').textContent = `${doc.type === 'pdf' ? 'PDF' : doc.type === 'link' ? 'ENLACE' : doc.type === 'image' ? 'IMAGEN' : 'TEXTO'} · ${layout() === 'book' ? `PÁG ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
+    $('[data-meta]').textContent = `${tinfo(doc.type).label.toUpperCase()} · ${layout() === 'book' ? `PÁG ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
     $('[data-pc]').textContent = (doc.done && cur === 0 ? 100 : p) + '%';
     const mins = Math.max(0, Math.round((words.length - cur) / (165 * state.settings.rate)));
     $('[data-left]').textContent = mins ? `≈ ${mins} min restantes` : 'casi terminas';
@@ -956,11 +1273,11 @@ async function renderReader(id) {
     doc.pos = i;
     if (i < pages[page][0] || i >= pages[page][1]) renderPage(pageOf(i));
     else {
-      text.querySelector('.cur')?.classList.remove('cur');
-      if (i === prev + 1) text.querySelector(`[data-i="${prev}"]`)?.classList.add('read');
-      else $$('.w', text).forEach((s) => s.classList.toggle('read', +s.dataset.i < i));
+      root.querySelector('.w.cur')?.classList.remove('cur');
+      if (i === prev + 1) spanAt[prev]?.classList.add('read');
+      else spanAt.forEach((sp, k) => sp?.classList.toggle('read', k < i));
     }
-    const el = text.querySelector(`[data-i="${i}"]`);
+    const el = spanAt[i];
     if (el) {
       el.classList.add('cur');
       const r = el.getBoundingClientRect();
@@ -1109,14 +1426,23 @@ async function renderReader(id) {
   }));
   const outside = () => toggleRate(false);
   document.addEventListener('click', outside);
-  $('[data-voice]').onclick = () => voiceSheet(lang, () => playing && speakFrom(cur));
+  $('[data-voice]').onclick = () => {
+    const was = playing;
+    if (playing) stop('En pausa mientras eliges una voz.');
+    voiceSheet(lang, () => { if (was) play(); });
+  };
   let fsT;
   $('[data-aa]').onclick = () => textSheet((fs, th) => { text.style.setProperty('--fs', fs + 'px'); $('.reader').className = `reader theme-${th}${playing ? ' speaking' : ''}`; clearTimeout(fsT); fsT = setTimeout(relayout, 200); });
   $('[data-back]').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/home'));
 
   // tocar = leer desde aquí · mantener = diccionario
-  text.addEventListener('click', (e) => { const w = e.target.closest('.w'); if (w) jump(+w.dataset.i); });
-  attachLongPress(text, '.w', (el) => {
+  root.addEventListener('click', (e) => {
+    const w = e.target.closest('.w');
+    if (w) return jump(+w.dataset.i);
+    const f = e.target.closest('img[data-fig]');
+    if (f) openSheet(`<div class="fig-full"><img src="${esc(f.src)}" alt="" referrerpolicy="no-referrer"></div>${f.alt ? `<p class="sh-text">${esc(f.alt)}</p>` : ''}`, { cls: 'sheet-img' });
+  });
+  attachLongPress(root, '.w', (el) => {
     const i = +el.dataset.i;
     const s = sentenceStart(i);
     let k = i; while (k < words.length - 1 && !isEnd(words[k].t) && words[k + 1].p === words[k].p) k++;
@@ -1125,6 +1451,55 @@ async function renderReader(id) {
     if (playing) stop('En pausa mientras consultas el diccionario.');
     wordSheet(words[i].t, { lang, doc, context: ctx, onReadFrom: () => { jump(i); play(); } });
   });
+
+  // ---- buscador de palabras dentro de la lectura
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+  let normWords = null, hits = [], hitK = -1, qLen = 0;
+  const find = $('.rd-find'), q = $('[data-q]'), fc = $('[data-fc]');
+  function markHits() {
+    root.querySelectorAll('.w.hit').forEach((sp) => sp.classList.remove('hit', 'hit-cur'));
+    if (!hits.length || find.hidden) return;
+    const [a, b] = pages[page];
+    for (let h = 0; h < hits.length; h++) {
+      const i = hits[h];
+      if (i + qLen <= a || i >= b) continue;
+      for (let k = 0; k < qLen; k++) spanAt[i + k]?.classList.add('hit', ...(h === hitK ? ['hit-cur'] : []));
+    }
+  }
+  function showHit(scroll = true) {
+    fc.textContent = !q.value.trim() ? '' : hits.length ? `${hitK + 1} de ${hits.length}` : 'Sin resultados';
+    find.classList.toggle('none', !!q.value.trim() && !hits.length);
+    if (hitK < 0) { markHits(); return; }
+    const i = hits[hitK];
+    if (i < pages[page][0] || i >= pages[page][1]) renderPage(pageOf(i));
+    else markHits();
+    if (scroll) spanAt[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function runFind() {
+    normWords ??= words.map((w) => norm(w.t));
+    const qt = q.value.split(/\s+/).map(norm).filter(Boolean);
+    hits = []; qLen = qt.length;
+    if (qLen) {
+      for (let i = 0; i < words.length && hits.length < 5000; i++) {
+        let ok = true;
+        for (let k = 0; k < qLen && ok; k++) { const w = normWords[i + k]; ok = !!w && (k < qLen - 1 ? w === qt[k] : w.startsWith(qt[k])); }
+        if (ok) hits.push(i);
+      }
+    }
+    const from = pages[page][0];
+    hitK = hits.length ? Math.max(0, hits.findIndex((i) => i >= from)) : -1;
+    showHit();
+  }
+  const stepHit = (d) => { if (!hits.length) return; hitK = (hitK + d + hits.length) % hits.length; showHit(); };
+  function openFind() { find.hidden = false; root.classList.add('finding'); q.focus(); q.select(); if (q.value) runFind(); }
+  function closeFind() { find.hidden = true; root.classList.remove('finding'); markHits(); }
+  let qT;
+  q.oninput = () => { clearTimeout(qT); qT = setTimeout(runFind, 160); };
+  q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); if (!hits.length || qLen === 0) runFind(); else stepHit(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { e.preventDefault(); closeFind(); } };
+  $('[data-find]').onclick = () => (find.hidden ? openFind() : closeFind());
+  $('[data-fn]').onclick = () => stepHit(1);
+  $('[data-fp]').onclick = () => stepHit(-1);
+  $('[data-fx]').onclick = closeFind;
 
   // ---- paginación: cada página es exactamente lo que cabe en la pantalla de lectura
   function paginate() {
@@ -1136,29 +1511,41 @@ async function renderReader(id) {
     meas.setAttribute('aria-hidden', 'true');
     meas.style.cssText = `--fs:${state.settings.fontSize}px;position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${text.clientWidth}px`;
     let html = '', para = -1;
-    for (let i = 0; i < words.length; i++) {
-      if (words[i].p !== para) { if (para !== -1) html += '</p>'; html += '<p>'; para = words[i].p; }
+    for (let i = T; i < words.length; i++) {
+      if (words[i].p !== para) { if (para !== -1) html += '</p>'; html += figHtml(words[i].p, true) + '<p>'; para = words[i].p; }
       html += `<span class="w">${esc(words[i].t)}</span> `;
     }
-    meas.innerHTML = html + '</p>';
+    meas.innerHTML = html + (para !== -1 ? '</p>' : '');
     text.parentNode.appendChild(meas);
+    const figTop = new Map();
+    meas.querySelectorAll('[data-before]').forEach((f) => { const k = +f.dataset.before; if (!figTop.has(k)) figTop.set(k, f.offsetTop); });
     const spans = meas.querySelectorAll('.w');
     const fs = state.settings.fontSize, lh = fs * 1.75;
     const prevY = scrollY; scrollTo(0, 0);
     const textTop = text.getBoundingClientRect().top;
-    const bottomLimit = player.getBoundingClientRect().top - pager.offsetHeight - 36;
+    // posición final del reproductor (sin su animación de entrada)
+    const playerTop = innerHeight - (parseFloat(getComputedStyle(player).bottom) || 0) - player.offsetHeight;
+    const bottomLimit = playerTop - pager.offsetHeight - 36;
     const h1H = h1.offsetHeight + parseFloat(getComputedStyle(h1).marginTop) + parseFloat(getComputedStyle(h1).marginBottom);
     scrollTo(0, prevY);
     const first = Math.max(lh * 3, bottomLimit - textTop - lh * 0.3);
+    root.style.setProperty('--figh', Math.round(Math.max(130, Math.min(320, first * 0.6))) + 'px');
+    meas.querySelectorAll('[data-before]').forEach((f) => (f.style.height = root.style.getPropertyValue('--figh')));
+    figTop.clear();
+    meas.querySelectorAll('[data-before]').forEach((f) => { const k = +f.dataset.before; if (!figTop.has(k)) figTop.set(k, f.offsetTop); });
     const rest = Math.max(lh * 3, first + h1H);
     pages = [];
-    let start = 0, top0 = spans[0]?.offsetTop || 0, limit = first;
+    let start = 0, top0 = 0, limit = first;
     for (let i = 0; i < spans.length; i++) {
-      const sp = spans[i];
+      const sp = spans[i], wi = i + T;
       const bottom = sp.offsetTop + Math.max(sp.offsetHeight, lh * 0.8);
-      if (i > start && bottom - top0 > limit) { pages.push([start, i]); start = i; top0 = sp.offsetTop; limit = rest; }
+      if (i > start && bottom - top0 > limit) {
+        pages.push([start ? start + T : 0, wi]);
+        start = i; limit = rest;
+        top0 = paraStart[words[wi].p] === wi && figTop.has(words[wi].p) ? figTop.get(words[wi].p) : sp.offsetTop;
+      }
     }
-    pages.push([start, words.length]);
+    pages.push([start ? start + T : 0, words.length]);
     meas.remove();
   }
   function relayout() { paginate(); renderPage(pageOf(cur)); markLayout(); }
@@ -1167,14 +1554,17 @@ async function renderReader(id) {
     if (layout() === b.dataset.layout) return;
     state.settings.layout = b.dataset.layout; save();
     relayout();
-    requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
+    requestAnimationFrame(() => spanAt[cur]?.scrollIntoView({ block: 'center' }));
   }));
   let rzT;
   const onResize = () => { clearTimeout(rzT); rzT = setTimeout(() => layout() === 'book' && relayout(), 250); };
   addEventListener('resize', onResize);
+  const onFonts = () => layout() === 'book' && document.body.contains(text) && relayout();
+  document.fonts?.addEventListener?.('loadingdone', onFonts);
 
   // atajos de teclado (escritorio)
   const onKeys = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && !$('.sheet-root')) { e.preventDefault(); openFind(); return; }
     if (e.target.closest?.('input, select, textarea, [contenteditable]') || $('.sheet-root') || e.metaKey || e.ctrlKey || e.altKey) return;
     const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
     const setRate = (d) => { const i = Math.max(0, Math.min(rates.length - 1, rates.indexOf(state.settings.rate) + d)); if (rates[i] === state.settings.rate) return; state.settings.rate = rates[i]; rateBtn.textContent = rates[i] + 'x'; save(); if (playing) speakFrom(cur); updateMeta(); toast(`Velocidad ${rates[i]}x`, 1200); };
@@ -1189,14 +1579,15 @@ async function renderReader(id) {
   };
   document.addEventListener('keydown', onKeys);
 
-  try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch {}
+  // la fuente de lectura debe estar cargada antes de medir las páginas
+  try { await Promise.race([Promise.all([document.fonts.load(`${state.settings.fontSize}px Literata`), document.fonts.load(`500 32px Literata`)]).then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 2500))]); } catch {}
   if (!document.body.contains(text)) return;
   paginate();
   markLayout();
   renderPage(pageOf(cur));
-  if (layout() === 'scroll') requestAnimationFrame(() => text.querySelector('.cur')?.scrollIntoView({ block: 'center' }));
+  if (layout() === 'scroll' && cur > T) requestAnimationFrame(() => spanAt[cur]?.scrollIntoView({ block: 'center' }));
 
-  cleanup = () => { document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); removeEventListener('resize', onResize); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
+  cleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); removeEventListener('resize', onResize); document.fonts?.removeEventListener?.('loadingdone', onFonts); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
 }
 
 const REGIONS = { ES: ['🇪🇸', 'España'], MX: ['🇲🇽', 'México'], US: ['🇺🇸', 'Estados Unidos'], AR: ['🇦🇷', 'Argentina'], CO: ['🇨🇴', 'Colombia'], CL: ['🇨🇱', 'Chile'], PE: ['🇵🇪', 'Perú'], VE: ['🇻🇪', 'Venezuela'], '419': ['🌎', 'Latinoamérica'], CU: ['🇨🇺', 'Cuba'], UY: ['🇺🇾', 'Uruguay'], EC: ['🇪🇨', 'Ecuador'], BO: ['🇧🇴', 'Bolivia'], PY: ['🇵🇾', 'Paraguay'], CR: ['🇨🇷', 'Costa Rica'], DO: ['🇩🇴', 'Rep. Dominicana'], GT: ['🇬🇹', 'Guatemala'], HN: ['🇭🇳', 'Honduras'], NI: ['🇳🇮', 'Nicaragua'], PA: ['🇵🇦', 'Panamá'], PR: ['🇵🇷', 'Puerto Rico'], SV: ['🇸🇻', 'El Salvador'], GB: ['🇬🇧', 'Reino Unido'], AU: ['🇦🇺', 'Australia'], IN: ['🇮🇳', 'India'], IE: ['🇮🇪', 'Irlanda'], ZA: ['🇿🇦', 'Sudáfrica'], CA: ['🇨🇦', 'Canadá'], NZ: ['🇳🇿', 'Nueva Zelanda'] };
@@ -1223,27 +1614,41 @@ function voiceSheet(lang, after) {
   const order = [...groups.keys()].sort((a, b) => (a === 'MULTI') - (b === 'MULTI') || groups.get(b).length - groups.get(a).length);
   const label = (r) => (r === 'MULTI' ? ['🌐', 'Multilingües · también leen ' + (lang === 'en' ? 'inglés' : 'español')] : REGIONS[r] || ['🗣️', r || 'Otras']);
   const clean = (n) => n.replace(/\s*\((?:español|spanish|inglés|english)[^()]*(?:\([^()]*\))?[^()]*\)/i, '').replace(/^(Microsoft|Google)\s+/i, '').replace(/\s*\((Natural|Enhanced|Premium|Mejorada)\)/i, ' ✦').replace(/\s*-\s*(Spanish|English|Español|Inglés).*$/i, '').replace(/\s+Online/i, '').trim();
-  const pitch = state.settings.pitch?.[lang] ?? 1;
+  let pitch = state.settings.pitch?.[lang] ?? 1, pick = curV?.name || '';
   openSheet(`<h3 class="sh-title">Voz del búho</h3>
-    <p class="sh-text">${list.length} ${list.length === 1 ? 'voz disponible' : 'voces disponibles'} en ${lang === 'en' ? 'inglés' : 'español'} en este dispositivo.</p>
+    <p class="sh-text">Toca una voz para escucharla. La lectura sigue en pausa hasta que elijas.</p>
     <label class="lbl">Tono</label>
     <div class="tones">${TONES.map(([v, l]) => `<button class="${v === pitch ? 'on' : ''}" data-tone="${v}">${l}</button>`).join('')}</div>
-    <div class="voice-list scroll-y">${list.length ? order.map((r) => `<div class="voice-group"><b class="vg-h">${label(r)[0]} ${label(r)[1]} <em>${groups.get(r).length}</em></b>${groups.get(r).map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><b>${esc(clean(v.name))}</b><small>${v.lang}${v.localService ? ' · sin conexión' : ' · en línea'}</small></button>`).join('')}</div>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}
+    <div class="voice-list scroll-y">${list.length ? order.map((r) => `<div class="voice-group"><b class="vg-h">${label(r)[0]} ${label(r)[1]} <em>${groups.get(r).length}</em></b>${groups.get(r).map((v) => `<button class="voice ${curV?.name === v.name ? 'on' : ''}" data-v="${esc(v.name)}"><span><b>${esc(clean(v.name))}</b><small>${v.lang}${v.localService ? ' · sin conexión' : ' · en línea'}${curV?.name === v.name ? ' · actual' : ''}</small></span><i class="v-play">${IC.speaker}</i></button>`).join('')}</div>`).join('') : '<p class="sh-text">No hay voces para este idioma.</p>'}
       <details class="voice-help"><summary>¿Quieres más voces?</summary><p>${voiceHelp()}</p><p>Después de instalarlas, vuelve a abrir Lectio y aparecerán aquí.</p></details>
-    </div>`, {
+    </div>
+    <div class="voice-foot"><button class="btn primary block" data-use>Usar esta voz</button></div>`, {
+    cls: 'voice-sheet',
     onMount(s, close) {
-      const sample = () => speakWord(lang === 'en' ? 'Hello, I am your reading owl.' : 'Hola, soy tu búho lector.', lang);
+      const sample = () => speakWord(lang === 'en' ? 'Hello, I am your reading owl.' : 'Hola, soy tu búho lector.', lang, { voice: pick, pitch });
+      const useBtn = s.querySelector('[data-use]');
+      const sync = () => { useBtn.textContent = pick ? `Usar ${clean(pick)}` : 'Usar esta voz'; useBtn.disabled = !pick; };
+      sync();
       $$('[data-tone]', s).forEach((b) => (b.onclick = () => {
-        state.settings.pitch ??= {};
-        state.settings.pitch[lang] = +b.dataset.tone; save();
+        pitch = +b.dataset.tone;
         $$('[data-tone]', s).forEach((x) => x.classList.toggle('on', x === b));
-        sample(); after?.();
+        sample();
       }));
       $$('[data-v]', s).forEach((b) => (b.onclick = () => {
-        state.settings.voices[lang] = b.dataset.v; save();
+        pick = b.dataset.v;
         $$('[data-v]', s).forEach((x) => x.classList.toggle('on', x === b));
-        sample(); after?.();
+        sync(); sample();
       }));
+      useBtn.onclick = () => {
+        speechSynthesis?.cancel();
+        if (pick) state.settings.voices[lang] = pick;
+        state.settings.pitch ??= {};
+        state.settings.pitch[lang] = pitch;
+        save();
+        close();
+        toast(`🦉 Voz: ${esc(clean(pick))}`, 1800);
+        setTimeout(() => after?.(), 350);
+      };
     },
   });
 }
@@ -1455,7 +1860,12 @@ function applyDark() {
 
 async function exportBackup() {
   const contents = {};
-  for (const d of state.docs) contents[d.id] = await idbGet('doc:' + d.id);
+  const toData = (b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+  for (const d of state.docs) {
+    const c = await idbGet('doc:' + d.id);
+    if (c?.images) c.images = await Promise.all(c.images.map(async (im) => (im.blob ? { at: im.at, alt: im.alt, data: await toData(im.blob) } : im)));
+    contents[d.id] = c;
+  }
   const data = { app: 'lectio', version: 1, exportedAt: new Date().toISOString(), state, contents };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1479,7 +1889,11 @@ function importBackup() {
     const ok = await confirmSheet('¿Cargar backup?', `Se reemplazarán tus datos actuales por ${data.state.docs.length} documentos y ${data.state.words?.length || 0} ${data.state.words?.length === 1 ? 'palabra' : 'palabras'} del ${new Date(data.exportedAt).toLocaleDateString('es-MX')}.`, 'Cargar');
     if (!ok) return;
     for (const d of state.docs) await idbDel('doc:' + d.id);
-    for (const [id, c] of Object.entries(data.contents || {})) if (c?.paras) await idbSet('doc:' + id, c);
+    for (const [id, c] of Object.entries(data.contents || {})) {
+      if (!c?.paras) continue;
+      if (c.images) c.images = await Promise.all(c.images.map(async (im) => (im.data ? { at: im.at, alt: im.alt, blob: await dataUrlToBlob(im.data) } : im)));
+      await idbSet('doc:' + id, c);
+    }
     for (const k of Object.keys(state)) delete state[k];
     Object.assign(state, data.state);
     save(true);
