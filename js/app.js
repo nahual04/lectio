@@ -1,7 +1,7 @@
-import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=7';
-import { owl, owlFace } from './owl.js?v=7';
-import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=7';
-import { SAMPLES } from './samples.js?v=7';
+import { state, save, uid, dayKey, day, totals, streak, idbGet, idbSet, idbDel, resetAll, FOLDER_COLORS } from './store.js?v=8';
+import { owl, owlFace } from './owl.js?v=8';
+import { MEDALS, medalSVG, evaluateMedals } from './medals.js?v=8';
+import { SAMPLES } from './samples.js?v=8';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -24,7 +24,8 @@ const IC = {
   speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3.5 10.5L12 4l8.5 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 013.5 19z"/></svg>',
   lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>',
-  dict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>',
+  dict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.3 5 7.8 4.3 4 4.5v13.5c3.8-.2 6.3.5 8 2 1.7-1.5 4.2-2.2 8-2V4.5c-3.8-.2-6.3.5-8 2z"/><path d="M12 6.5V20"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5A3 3 0 006.2 4.8 3 3 0 003.8 9a3.2 3.2 0 00.4 5.6A3.3 3.3 0 007.6 19a2.8 2.8 0 004.4.8z"/><path d="M12 5.5a3 3 0 015.8-.7A3 3 0 0120.2 9a3.2 3.2 0 01-.4 5.6 3.3 3.3 0 01-3.4 4.4 2.8 2.8 0 01-4.4.8z"/><path d="M12 5.5v14.3M8.2 9.2c1 .1 1.8.8 2 1.8M15.8 9.2c-1 .1-1.8.8-2 1.8M7.6 14.6c.9-.6 2-.6 2.8 0M16.4 14.6c-.9-.6-2-.6-2.8 0"/></svg>',
   pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2.5h8l5 5V20a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20V4a1.5 1.5 0 011-1.5z"/><path d="M14 2.5V8h5"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 006.4 0l3-3a4.5 4.5 0 00-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 00-6.4 0l-3 3a4.5 4.5 0 006.4 6.4l1.2-1.2"/></svg>',
@@ -136,19 +137,25 @@ function detectLang(text) {
   return b > a ? 'en' : 'es';
 }
 
-async function createDoc({ title, paras, images = [], type, source, folderId, lang }) {
+async function createDoc({ title, paras, images = [], pageStarts = null, type, source, folderId, lang }) {
   const keep = [], map = [];
   paras.forEach((p, i) => { map[i] = keep.length; const t = String(p).replace(/\s+/g, ' ').trim(); if (t) keep.push(t); });
   map[paras.length] = keep.length;
   images = images.filter((im) => im.blob || im.src).slice(0, 80).map((im) => ({ ...im, at: map[Math.max(0, Math.min(paras.length, im.at | 0))] ?? keep.length }));
+  let starts = pageStarts?.length ? [...new Set(pageStarts.map((k) => map[Math.max(0, Math.min(paras.length, k | 0))] ?? keep.length))] : null;
   paras = keep;
   const simp = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '');
-  if (paras.length > 1 && title && simp(paras[0]) === simp(title)) { paras.shift(); images = images.map((im) => ({ ...im, at: Math.max(0, im.at - 1) })); }
+  if (paras.length > 1 && title && simp(paras[0]) === simp(title)) { paras.shift(); images = images.map((im) => ({ ...im, at: Math.max(0, im.at - 1) })); if (starts) starts = [...new Set(starts.map((k) => Math.max(0, k - 1)))]; }
   if (!paras.length) throw new Error('No se encontró texto legible.');
+  if (starts) { starts = starts.filter((k) => k < paras.length).sort((a, b) => a - b); if (starts[0] !== 0) starts.unshift(0); }
   const id = uid();
   const wordCount = paras.reduce((n, p) => n + p.split(' ').length, 0);
   const doc = { id, title: title || 'Sin título', type, source: source || '', folderId: folderId || state.folders[0].id, lang: lang || detectLang(paras.join(' ')), wordCount, pos: 0, createdAt: Date.now(), lastOpened: 0, done: false };
-  await idbSet('doc:' + id, images.length ? { paras, images } : { paras });
+  if (starts) doc.srcPages = pageStarts.length;
+  const data = { paras };
+  if (images.length) data.images = images;
+  if (starts) data.pages = starts;
+  await idbSet('doc:' + id, data);
   state.docs.push(doc);
   save();
   checkMedals();
@@ -222,26 +229,101 @@ async function loadPdfjs() {
 // ---------- OCR (texto dentro de imágenes)
 let ocrWorker = null;
 async function getOcr(onProgress) {
+  // (preprocesado y parámetros afinados para texto en español e inglés)
   if (!window.Tesseract) {
     await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('No se pudo cargar el lector de imágenes. Revisa tu conexión.')); document.head.append(sc); });
   }
   if (!ocrWorker) {
     onProgress?.('Preparando el lector de imágenes…');
     ocrWorker = await Tesseract.createWorker(['spa', 'eng'], 1, { logger: (m) => { if (m.status === 'recognizing text') ocrWorker?._onp?.(m.progress); } });
+    try { await ocrWorker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300', tessedit_pageseg_mode: '3' }); } catch {}
   }
   return ocrWorker;
 }
+// mejora la imagen antes de leerla: tamaño adecuado (~300 ppp), escala de grises,
+// corrección de iluminación (sombras de fotos) y contraste
+function prepForOcr(src) {
+  const W0 = src.width, H0 = src.height, big = Math.max(W0, H0);
+  const k = big < 1800 ? Math.min(2.5, 2000 / big) : big > 3200 ? 3200 / big : 1;
+  const W = Math.round(W0 * k), H = Math.round(H0 * k);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, W, H);
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const g = new Uint8ClampedArray(W * H);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+  // fondo estimado: versión muy desenfocada de la imagen (si el navegador soporta filtros de canvas)
+  let bg = null;
+  try {
+    const s = 8, sw = Math.max(1, Math.round(W / s)), sh = Math.max(1, Math.round(H / s));
+    const t = document.createElement('canvas'); t.width = sw; t.height = sh;
+    const tc = t.getContext('2d', { willReadFrequently: true });
+    if ('filter' in tc) {
+      tc.filter = `blur(${Math.max(4, Math.round(Math.min(sw, sh) / 25))}px)`;
+      tc.drawImage(src, 0, 0, sw, sh);
+      const bd = tc.getImageData(0, 0, sw, sh).data;
+      bg = { sw, sh, s, v: new Uint8ClampedArray(sw * sh) };
+      for (let i = 0, j = 0; j < bg.v.length; i += 4, j++) bg.v[j] = Math.max(bd[i], bd[i + 1], bd[i + 2]);
+    }
+  } catch { bg = null; }
+  const hist = new Uint32Array(256);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = y * W + x;
+    let v = g[j];
+    if (bg) { const b = bg.v[Math.min(bg.sh - 1, (y / bg.s) | 0) * bg.sw + Math.min(bg.sw - 1, (x / bg.s) | 0)]; if (b > 40) v = Math.min(255, (v * 255) / b); }
+    v = Math.max(0, Math.min(255, Math.round(v)));
+    g[j] = v; hist[v]++;
+  }
+  // estira el contraste entre los percentiles 1 % y 99 %
+  let lo = 0, hi = 255, acc = 0;
+  const n = W * H;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.01) { lo = v; break; } }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.01) { hi = v; break; } }
+  const span = Math.max(30, hi - lo);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = Math.max(0, Math.min(255, ((g[j] - lo) * 255) / span)); d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+// limpia ruidos típicos del OCR sin tocar el contenido
+const ocrClean = (t) => t
+  .replace(/[|¦¬~_`^]+/g, ' ')
+  .replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+  .replace(/\s+([,.;:!?%)\]»])/g, '$1')
+  .replace(/([¿¡(\[«])\s+/g, '$1')
+  .replace(/\s{2,}/g, ' ')
+  .trim();
+const junkLine = (t) => { const x = t.replace(/\s/g, ''); if (!x) return true; const letters = (x.match(/[\p{L}\p{N}]/gu) || []).length; return letters / x.length < 0.55 || (x.length <= 2 && !/^\p{L}{1,2}$/u.test(x) && !/^\d+$/.test(x)); };
+
 async function ocrLines(img, onPct) {
   const w = await getOcr();
   w._onp = onPct;
-  const { data } = await w.recognize(img);
-  w._onp = null;
+  let data;
+  try { ({ data } = await w.recognize(prepForOcr(img), { rotateAuto: true }, { text: true, blocks: true })); }
+  finally { w._onp = null; }
   state.counters.ocr = (state.counters.ocr || 0) + 1;
-  return (data.text || '').split('\n');
+  // reconstruye párrafos con la estructura que detecta Tesseract y descarta palabras/líneas dudosas
+  if (data.blocks?.length) {
+    const out = [];
+    for (const bl of data.blocks) for (const pa of bl.paragraphs || []) {
+      for (const ln of pa.lines || []) {
+        const ws = (ln.words || []).filter((x) => x.confidence >= 35 || (/^[\p{L}\p{N}][\p{L}\p{N}.,;:!?'"()¿¡%-]*$/u.test(x.text) && x.confidence >= 15));
+        const conf = ws.length ? ws.reduce((a, x) => a + x.confidence, 0) / ws.length : 0;
+        const t = ocrClean(ws.map((x) => x.text).join(' '));
+        if (t && conf >= 45 && !junkLine(t)) out.push(t);
+      }
+      out.push(''); // fin de párrafo
+    }
+    if (out.some(Boolean)) return out;
+  }
+  return (data.text || '').split('\n').map(ocrClean).filter((l) => !l || !junkLine(l));
 }
 async function fileToCanvas(file) {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 3200 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
@@ -267,6 +349,7 @@ function lineFeeder() {
       }
       if (endOfPage && /[.!?»”"]$/.test(cur.trim())) push();
     },
+    newPage() { push(); return paras.length; }, // cada página del original empieza en un párrafo nuevo
     end() { push(); return paras; },
   };
 }
@@ -275,9 +358,10 @@ async function extractPdf(file, onProgress) {
   const lib = await loadPdfjs();
   const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
   const out = lineFeeder();
-  const images = [], seenImg = new Set();
+  const images = [], seenImg = new Set(), pageStarts = [];
   let ocrPages = 0;
   for (let p = 1; p <= pdf.numPages; p++) {
+    pageStarts.push(out.newPage());
     const page = await pdf.getPage(p);
     const tc = await page.getTextContent();
     const lines = [];
@@ -307,7 +391,7 @@ async function extractPdf(file, onProgress) {
     if (scanned) {
       onProgress?.(p, pdf.numPages, 'ocr', 0);
       const vp1 = page.getViewport({ scale: 1 });
-      const scale = Math.min(3, 2200 / Math.max(vp1.width, vp1.height));
+      const scale = Math.min(300 / 72, 3200 / Math.max(vp1.width, vp1.height));
       const vp = page.getViewport({ scale });
       const c = document.createElement('canvas');
       c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
@@ -324,7 +408,7 @@ async function extractPdf(file, onProgress) {
   let title = '';
   try { title = (await pdf.getMetadata())?.info?.Title || ''; } catch {}
   if (!title || title.length < 3 || /untitled|microsoft word/i.test(title)) title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
-  return { title, paras, images, ocrPages };
+  return { title, paras, images, ocrPages, pageStarts };
 }
 
 // convierte un objeto de imagen de pdf.js en JPEG (omite adornos pequeños)
@@ -351,8 +435,9 @@ async function pdfImageBlob(page, oid) {
 
 async function extractImages(files, onProgress) {
   const out = lineFeeder();
-  const images = [];
+  const images = [], pageStarts = [];
   for (let i = 0; i < files.length; i++) {
+    pageStarts.push(out.newPage());
     onProgress?.(i + 1, files.length, 0);
     const c = await fileToCanvas(files[i]);
     const k = Math.min(1, 1600 / Math.max(c.width, c.height));
@@ -362,7 +447,7 @@ async function extractImages(files, onProgress) {
     out.feed(await ocrLines(c, (k) => onProgress?.(i + 1, files.length, k)));
   }
   const title = files[0].name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
-  return { title: files.length > 1 ? `${title} (+${files.length - 1})` : title, paras: out.end(), images };
+  return { title: files.length > 1 ? `${title} (+${files.length - 1})` : title, paras: out.end(), images, pageStarts };
 }
 
 // ---------- Word, Excel, PowerPoint, ePub, OpenDocument, texto, HTML, RTF
@@ -375,23 +460,63 @@ async function extractDocx(file) {
   const d = new DOMParser().parseFromString(value, 'text/html');
   const r = await htmlToBlocks(d.body, { resolveImg: async (img) => (/^data:/.test(img.src) ? blobImage(await dataUrlToBlob(img.src)) : null) });
   const h = d.querySelector('h1, h2')?.textContent.trim();
-  return { ...r, title: h && h.length < 120 ? h : baseName(file) };
+  let pageStarts = null;
+  try { pageStarts = await docxPageStarts(file, r.paras); } catch {}
+  return { ...r, pageStarts, title: h && h.length < 120 ? h : baseName(file) };
+}
+
+// Word guarda dónde cortó cada página al guardar (w:lastRenderedPageBreak) y los saltos manuales;
+// los usamos para que las páginas de la app coincidan con las del documento
+async function docxPageStarts(file, paras) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const xml = await zip.file('word/document.xml')?.async('text');
+  if (!xml) return null;
+  const x = xmlDoc(xml);
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const body = x.getElementsByTagNameNS(W, 'body')[0];
+  if (!body) return null;
+  const nrm = (t) => t.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '');
+  const xp = []; // { n: texto normalizado, page }
+  let pg = 0, breaks = 0;
+  for (const p of body.getElementsByTagNameNS(W, 'p')) {
+    const brk = Math.max(p.getElementsByTagNameNS(W, 'lastRenderedPageBreak').length, [...p.getElementsByTagNameNS(W, 'br')].filter((b) => b.getAttributeNS(W, 'type') === 'page' || b.getAttribute('w:type') === 'page').length);
+    const before = p.getElementsByTagNameNS(W, 'pageBreakBefore').length;
+    const t = nrm([...p.getElementsByTagNameNS(W, 't')].map((n) => n.textContent).join(''));
+    if (before) { pg++; breaks++; }
+    // si el salto está al principio del párrafo, el párrafo ya es de la página nueva
+    if (brk) { breaks += brk; pg += brk; }
+    if (t) xp.push({ n: t, page: pg });
+  }
+  if (!breaks) return null;
+  const starts = [];
+  let j = 0, last = -1;
+  paras.forEach((para, i) => {
+    const n = nrm(para).slice(0, 40);
+    if (!n) return;
+    for (let k = j; k < Math.min(xp.length, j + 12); k++) if (xp[k].n.startsWith(n.slice(0, 20)) || n.startsWith(xp[k].n.slice(0, 20))) { j = k; break; }
+    const page = xp[j]?.page ?? last;
+    if (page !== last) { starts.push(i); last = page; }
+    j++;
+  });
+  return starts.length > 1 ? starts : null;
 }
 
 async function extractSheet(file) {
   const X = await loadXLSX();
   const wb = X.read(await file.arrayBuffer(), { type: 'array' });
-  const paras = [];
+  const paras = [], pageStarts = [];
   for (const name of wb.SheetNames) {
     const rows = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: false, raw: false });
     if (!rows.length) continue;
+    pageStarts.push(paras.length);
     if (wb.SheetNames.length > 1) paras.push(`Hoja ${name}.`);
     for (const row of rows.slice(0, 3000)) {
       const cells = row.map((c) => String(c ?? '').trim()).filter(Boolean);
       if (cells.length) paras.push(cells.join(', ') + (/[.!?]$/.test(cells.at(-1)) ? '' : '.'));
     }
   }
-  return { title: baseName(file), paras, images: [] };
+  return { title: baseName(file), paras, images: [], pageStarts };
 }
 
 const xmlDoc = (t) => new DOMParser().parseFromString(t, 'application/xml');
@@ -402,8 +527,9 @@ async function extractPptx(file) {
   const JSZip = await loadJSZip();
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => +a.match(/(\d+)\.xml$/)[1] - +b.match(/(\d+)\.xml$/)[1]);
-  const paras = [], images = [];
+  const paras = [], images = [], pageStarts = [];
   for (const sn of slides) {
+    pageStarts.push(paras.length);
     const x = xmlDoc(await zip.file(sn).async('text'));
     const relsF = zip.file(sn.replace('slides/', 'slides/_rels/') + '.rels');
     const rels = {};
@@ -417,7 +543,7 @@ async function extractPptx(file) {
       if (t) paras.push(t);
     }
   }
-  return { title: paras[0]?.length < 100 ? paras[0] : baseName(file), paras, images };
+  return { title: paras[0]?.length < 100 ? paras[0] : baseName(file), paras, images, pageStarts };
 }
 
 async function extractOdt(file) {
@@ -521,7 +647,7 @@ function pickPdf(folderId) {
     const t = toast(`<span class="spin"></span> Leyendo archivo…`, 600000);
     try {
       const res = await extractFile(files, (msg) => (t.innerHTML = `<span class="spin"></span> ${esc(msg)}`));
-      const doc = await createDoc({ title: res.title, paras: res.paras, images: res.images, type: res.type, source: res.source, folderId: folderId || 'f-leer' });
+      const doc = await createDoc({ title: res.title, paras: res.paras, images: res.images, pageStarts: res.pageStarts, type: res.type, source: res.source, folderId: folderId || 'f-leer' });
       t.remove();
       const imgs = res.images?.length ? ` con ${res.images.length} ${res.images.length === 1 ? 'imagen' : 'imágenes'}` : '';
       toast(res.ocrPages ? `📄 ${tinfo(res.type).label} en tu biblioteca · ${res.ocrPages} ${res.ocrPages === 1 ? 'página leída' : 'páginas leídas'} desde imagen` : `📄 ${tinfo(res.type).label} en tu biblioteca${imgs}`, 3500);
@@ -742,6 +868,41 @@ async function lookup(word, lang = 'es') {
 }
 
 const cleanWord = (t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+
+// ---------- audio en segundo plano
+// Un audio silencioso en bucle mantiene viva la sesión de audio cuando la app se minimiza o se apaga la
+// pantalla, y permite mostrar los controles y el progreso de la lectura en la pantalla de bloqueo.
+const bgAudio = (() => {
+  let el = null;
+  const make = () => {
+    const rate = 8000, secs = 10, n = rate * secs;
+    const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const str = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(buf, 44).fill(128);
+    const a = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+    a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.volume = 1;
+    return a;
+  };
+  const ms = navigator.mediaSession;
+  const ACTIONS = ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'];
+  return {
+    get el() { return (el ??= make()); },
+    async start() { try { el ??= make(); if (el.paused) await el.play(); } catch {} if (ms) ms.playbackState = 'playing'; },
+    pause() { try { el?.pause(); } catch {} if (ms) ms.playbackState = 'paused'; },
+    meta({ title, artist, album }) {
+      if (!ms || !window.MediaMetadata) return;
+      try { ms.metadata = new MediaMetadata({ title, artist, album, artwork: [192, 512].map((z) => ({ src: new URL(`icons/icon-${z}.png`, location.href).href, sizes: `${z}x${z}`, type: 'image/png' })) }); } catch {}
+    },
+    position(duration, position) {
+      try { if (ms?.setPositionState && duration > 0) ms.setPositionState({ duration, position: Math.max(0, Math.min(duration, position)), playbackRate: 1 }); } catch {}
+    },
+    handlers(map) { if (!ms) return; for (const a of ACTIONS) { try { ms.setActionHandler(a, map?.[a] || null); } catch {} } },
+    clear() { this.pause(); this.handlers(null); if (ms) { try { ms.metadata = null; ms.playbackState = 'none'; } catch {} } },
+  };
+})();
 
 function speakWord(word, lang, { voice, pitch } = {}) {
   if (!('speechSynthesis' in window)) return;
@@ -965,7 +1126,7 @@ function renderHome() {
       <h3 class="sec-h rise" style="--i:7">Continúa donde lo dejaste</h3>
       ${cont.length ? `
         ${resumeCard(cont[0], 8)}
-        <div class="mini-list">${cont.slice(1, 4).map((doc, i) => `
+        <div class="mini-list">${cont.slice(1, 5).map((doc, i) => `
           <a class="mini-doc rise" style="--i:${9 + i}" href="#/leer/${doc.id}">
             ${ring(pct(doc), color(folderOf(doc.folderId)).c, '#0000000d', 42, 5)}
             <div class="mini-txt"><b>${esc(doc.title)}</b><small>${pct(doc)}% · ${tinfo(doc.type).label}</small></div>
@@ -1011,13 +1172,15 @@ function resumeCard(doc, i) {
 function folderCard(f, i) {
   const docs = state.docs.filter((d) => d.folderId === f.id).sort((a, b) => (b.lastOpened || b.createdAt) - (a.lastOpened || a.createdAt));
   const c = color(f);
-  const papers = docs.slice(0, 3);
-  const rot = [-9, 3, 11], xs = ['4%', '26%', '48%'];
+  const papers = docs.slice(0, 5);
+  const n = papers.length;
+  const rot = n === 1 ? [-3] : papers.map((_, k) => Math.round(-10 + (20 * k) / (n - 1)));
+  const xs = n === 1 ? ['26%'] : papers.map((_, k) => `${Math.round((52 * k) / (n - 1))}%`);
   return `<a class="folder pop-up" style="--i:${i};--c:${c.c};--cd:${c.d}" href="#/biblioteca/${f.id}" data-fid="${f.id}">
     <div class="f-back"></div>
-    <div class="f-papers">${(papers.length ? papers : [null, null]).map((d, k) => `
-      <div class="paper ${d ? '' : 'ghost'}" style="--r:${rot[k]}deg;left:${xs[k]};--k:${k}">
-        ${d ? `<i class="p-type ${d.type}">${tinfo(d.type).short}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>` : '<span class="p-lines"><i></i><i></i><i></i></span>'}
+    <div class="f-papers">${papers.map((d, k) => `
+      <div class="paper" style="--r:${rot[k]}deg;left:${xs[k]};--k:${k}">
+        <i class="p-type ${d.type}">${tinfo(d.type).short}</i><b>${esc(d.title)}</b><span class="p-lines"><i></i><i></i><i></i></span><span class="p-prog"><i style="width:${pct(d)}%"></i></span>
       </div>`).join('')}</div>
     <div class="f-front"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 12 Q0 6 6 6 H48 C58 6 60 0 70 0 H100 V40 H0Z" fill="var(--c)"/></svg></div>
     <div class="f-info"><b>${esc(f.name)}</b><small>${docs.length} ${docs.length === 1 ? 'elemento' : 'elementos'}</small></div>
@@ -1106,7 +1269,7 @@ function renderFolder(fid) {
           <div class="doc-txt"><b>${esc(d.title)}</b><small>${d.done ? '✓ Terminado' : d.lastOpened ? `${pct(d)}% leído` : 'Sin empezar'} · ${fmt(d.wordCount)} palabras</small><span class="doc-bar"><i style="width:${pct(d)}%"></i></span></div>
         </a>
         <button class="icon-btn" data-menu="${d.id}" aria-label="Opciones">${IC.more}</button>
-      </div>`).join('') : `<div class="empty-card rise" style="--i:2"><p>Esta carpeta está vacía. Sube un PDF o añade un enlace.</p></div>`}</div>
+      </div>`).join('') : `<div class="empty-card rise" style="--i:2"><p>Esta carpeta está vacía. Usa «Subir archivo» o añade un enlace.</p></div>`}</div>
   </section>`;
   $('[data-edit]').onclick = () => folderSheet(f);
   $('[data-pdf]').onclick = () => pickPdf(fid);
@@ -1162,6 +1325,7 @@ async function renderReader(id) {
   };
   const isEnd = (t) => /[.!?…]["”»)\]]*$/.test(t);
   let pages = [[0, words.length]];
+  let srcPaged = false; // páginas iguales a las del archivo original
   const layout = () => (state.settings.layout === 'scroll' ? 'scroll' : 'book');
   const pageOf = (i) => Math.max(0, pages.findIndex(([a, b]) => i >= a && i < b));
 
@@ -1185,10 +1349,10 @@ async function renderReader(id) {
         </div>
         <small class="px" data-meta></small>
       </div>
-      <button class="round-btn" data-find aria-label="Buscar en la lectura">${IC.dict}</button>
+      <button class="round-btn" data-find aria-label="Buscar en la lectura">${IC.search}</button>
       <button class="round-btn" data-aa aria-label="Texto">Aa</button>
       <div class="rd-find" hidden>
-        <span class="rf-ic">${IC.dict}</span>
+        <span class="rf-ic">${IC.search}</span>
         <input type="search" data-q placeholder="Buscar palabras en esta lectura" enterkeyhint="search" autocomplete="off">
         <small class="px" data-fc></small>
         <button data-fp aria-label="Resultado anterior">${IC.up}</button>
@@ -1245,7 +1409,9 @@ async function renderReader(id) {
     markHits();
     text.classList.remove('turn'); void text.offsetWidth; text.classList.add('turn');
     const book = layout() === 'book';
+    root.style.setProperty('--plh', ($('.player')?.offsetHeight || 140) + 'px');
     $('.rd-h1').hidden = book && page > 0;
+    root.classList.toggle('src-paged', book && srcPaged);
     $('.rd-pager').hidden = !book || pages.length < 2;
     if (book) scrollTo(0, 0);
     $('[data-pg]').textContent = `${page + 1} / ${pages.length}`;
@@ -1256,16 +1422,32 @@ async function renderReader(id) {
 
   function updateMeta() {
     const p = Math.round((cur / Math.max(1, words.length - 1)) * 100);
-    $('[data-meta]').textContent = `${tinfo(doc.type).label.toUpperCase()} · ${layout() === 'book' ? `PÁG ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
+    const pgName = srcPaged && doc.type === 'sheet' ? 'HOJA' : srcPaged && doc.type === 'slides' ? 'DIAP' : srcPaged && doc.type === 'image' ? 'IMAGEN' : 'PÁG';
+    $('[data-meta]').textContent = `${tinfo(doc.type).label.toUpperCase()} · ${layout() === 'book' ? `${pgName} ${page + 1}/${pages.length}` : `${fmt(words.length)} PALABRAS`}`;
     $('[data-pc]').textContent = (doc.done && cur === 0 ? 100 : p) + '%';
     const mins = Math.max(0, Math.round((words.length - cur) / (165 * state.settings.rate)));
     $('[data-left]').textContent = mins ? `≈ ${mins} min restantes` : 'casi terminas';
     if (!range.matches(':active')) { range.value = Math.round((cur / Math.max(1, words.length - 1)) * 1000); range.style.setProperty('--p', range.value / 10 + '%'); }
   }
 
+  // ---- pantalla de bloqueo / segundo plano
+  const folderName = () => folderOf(doc.folderId)?.name || 'Lectio';
+  const secsAt = (i) => (i / (165 * state.settings.rate)) * 60;
+  let lastLock = 0;
+  function updateLock(force) {
+    const now = performance.now();
+    if (!force && now - lastLock < 2500) return;
+    lastLock = now;
+    const p = Math.round((cur / Math.max(1, words.length - 1)) * 100);
+    bgAudio.meta({ title: doc.title || 'Lectura', artist: `${p}% leído${layout() === 'book' && pages.length > 1 ? ` · Página ${page + 1} de ${pages.length}` : ''}`, album: `Lectio · ${folderName()}` });
+    bgAudio.position(secsAt(words.length), secsAt(cur));
+  }
+  let lastProgress = 0;
+
   let lastScroll = 0;
   function setCur(i, { count = true } = {}) {
     if (i < 0 || i >= words.length) return;
+    lastProgress = performance.now();
     if (count && playing && i === lastCounted + 1) { day().words++; }
     if (playing) lastCounted = i;
     const prev = cur;
@@ -1282,9 +1464,11 @@ async function renderReader(id) {
       el.classList.add('cur');
       const r = el.getBoundingClientRect();
       const now = performance.now();
-      if (layout() === 'scroll' && (r.top < 120 || r.bottom > innerHeight - 220) && now - lastScroll > 400) { lastScroll = now; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      const scrolls = layout() === 'scroll' || srcPaged;
+      if (scrolls && !document.hidden && (r.top < 120 || r.bottom > innerHeight - 220) && now - lastScroll > 400) { lastScroll = now; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     }
     updateMeta();
+    if (playing) updateLock();
   }
 
   const clearEst = () => { clearTimeout(estTimer); estTimer = null; };
@@ -1308,6 +1492,7 @@ async function renderReader(id) {
     u.rate = state.settings.rate;
     u.pitch = state.settings.pitch?.[lang] ?? 1;
     gotBoundary = false;
+    lastProgress = performance.now();
     let started = 0;
     const expected = words.slice(i, end).reduce((a, w) => a + wordMs(w.t), 0);
     u.onstart = () => {
@@ -1335,8 +1520,8 @@ async function renderReader(id) {
       if (t !== token || e.error === 'interrupted' || e.error === 'canceled') return;
       clearEst(); stop(); bot.textContent = 'Mi voz falló en este navegador. Intenta con otra voz.';
     };
-    const go = () => t === token && synth.speak(u);
-    if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(go, 80); } else go();
+    const go = () => { if (t !== token) return; if (synth.paused) synth.resume(); synth.speak(u); };
+    if (synth.speaking || synth.pending) { synth.cancel(); if (document.hidden) go(); else setTimeout(go, 80); } else go();
   }
 
   const wordMs = (w) => (60000 / (175 * state.settings.rate)) * (0.55 + w.length / 10) * (isEnd(w) ? 1.6 : /[,;:]$/.test(w) ? 1.3 : 1);
@@ -1364,15 +1549,55 @@ async function renderReader(id) {
     secTimer = setInterval(() => { day().secs++; }, 1000);
     clearInterval(saveTimer);
     saveTimer = setInterval(() => { save(); checkMedals(); }, 4000);
+    bgAudio.start();
+    updateLock(true);
+    clearInterval(watchTimer);
+    watchTimer = setInterval(watchdog, 2500);
     speakFrom(cur);
   }
+
+  // si la voz se queda muda (app minimizada, pantalla apagada, llamada…), retoma desde la palabra actual
+  let watchTimer = null;
+  function watchdog() {
+    if (!playing) return;
+    const idle = performance.now() - lastProgress;
+    const limit = document.hidden ? 15000 : 7000;
+    if (synth.paused) synth.resume();
+    if (idle > limit && !synth.speaking && !synth.pending) speakFrom(sentenceStart(cur));
+    else if (idle > limit * 2) speakFrom(sentenceStart(cur));
+  }
+  const onVisible = () => {
+    if (!playing) return;
+    if (document.hidden) { updateLock(true); return; }
+    bgAudio.start();
+    if (synth.paused) synth.resume();
+    // al volver a abrir la app, la voz suele quedar detenida: reanudamos desde la frase actual
+    setTimeout(() => { if (playing && (!synth.speaking || performance.now() - lastProgress > 3000)) speakFrom(sentenceStart(cur)); }, 600);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  addEventListener('pageshow', onVisible);
+  // controles de la pantalla de bloqueo, audífonos y reloj
+  const rewind = () => $('[data-rew]')?.click(), forward = () => $('[data-fwd]')?.click();
+  bgAudio.handlers({
+    play: () => { if (!playing) play(); },
+    pause: () => { if (playing) stop('En pausa. Toca ▶ para continuar.'); },
+    stop: () => { if (playing) stop('En pausa. Toca ▶ para continuar.'); },
+    previoustrack: rewind, seekbackward: rewind,
+    nexttrack: forward, seekforward: forward,
+    seekto: (e) => { if (e.seekTime != null) jump(Math.round((e.seekTime / secsAt(words.length)) * (words.length - 1))); },
+  });
+  // si el sistema pausa el audio (llamada, otra app, audífonos desconectados), pausamos la lectura
+  const onSysPause = () => { if (playing && !stopping) stop('En pausa. Toca ▶ para continuar.'); };
+  let stopping = false;
 
   function stop(msg) {
     playing = false;
     token++;
     clearEst();
-    clearInterval(secTimer); clearInterval(saveTimer);
-    if (synth) synth.cancel();
+    clearInterval(secTimer); clearInterval(saveTimer); clearInterval(watchTimer);
+    if (synth) { synth.cancel(); setTimeout(() => !playing && synth.cancel(), 150); }
+    stopping = true; bgAudio.pause(); stopping = false;
+    updateLock(true);
     $('[data-play]').innerHTML = IC.play;
     $('.reader')?.classList.remove('speaking');
     if (msg) bot.textContent = msg;
@@ -1428,7 +1653,9 @@ async function renderReader(id) {
   document.addEventListener('click', outside);
   $('[data-voice]').onclick = () => {
     const was = playing;
+    // la lectura se detiene por completo mientras el modal de voces está abierto
     if (playing) stop('En pausa mientras eliges una voz.');
+    else { token++; clearEst(); synth?.cancel(); }
     voiceSheet(lang, () => { if (was) play(); });
   };
   let fsT;
@@ -1503,7 +1730,18 @@ async function renderReader(id) {
 
   // ---- paginación: cada página es exactamente lo que cabe en la pantalla de lectura
   function paginate() {
+    srcPaged = false;
     if (layout() !== 'book') { pages = [[0, words.length]]; return; }
+    // archivos con páginas (PDF, Word, Excel, PowerPoint, imágenes): una página de la app = una del original
+    if (content.pages?.length) {
+      const st = content.pages.map((k) => (k === 0 ? 0 : paraStart[k])).filter((v) => v != null);
+      pages = st.map((a, k) => [a, st[k + 1] ?? words.length]).filter(([a, b]) => b > a);
+      if (pages.length) {
+        srcPaged = true;
+        root.style.setProperty('--figh', Math.round(Math.max(150, Math.min(340, innerHeight * 0.38))) + 'px');
+        return;
+      }
+    }
     const h1 = $('.rd-h1'), pager = $('.rd-pager'), player = $('.player');
     h1.hidden = false; pager.hidden = false;
     const meas = document.createElement('article');
@@ -1587,7 +1825,9 @@ async function renderReader(id) {
   renderPage(pageOf(cur));
   if (layout() === 'scroll' && cur > T) requestAnimationFrame(() => spanAt[cur]?.scrollIntoView({ block: 'center' }));
 
-  cleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); removeEventListener('resize', onResize); document.fonts?.removeEventListener?.('loadingdone', onFonts); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
+  bgAudio.el?.addEventListener('pause', onSysPause);
+  const offAudio = () => { document.removeEventListener('visibilitychange', onVisible); removeEventListener('pageshow', onVisible); bgAudio.el?.removeEventListener('pause', onSysPause); bgAudio.clear(); };
+  cleanup = () => { offAudio(); urls.forEach((u) => URL.revokeObjectURL(u)); document.removeEventListener('click', outside); document.removeEventListener('keydown', onKeys); removeEventListener('resize', onResize); document.fonts?.removeEventListener?.('loadingdone', onFonts); if (playing) stop(); else { token++; synth?.cancel(); } doc.pos = Math.min(cur, words.length); save(true); };
 }
 
 const REGIONS = { ES: ['🇪🇸', 'España'], MX: ['🇲🇽', 'México'], US: ['🇺🇸', 'Estados Unidos'], AR: ['🇦🇷', 'Argentina'], CO: ['🇨🇴', 'Colombia'], CL: ['🇨🇱', 'Chile'], PE: ['🇵🇪', 'Perú'], VE: ['🇻🇪', 'Venezuela'], '419': ['🌎', 'Latinoamérica'], CU: ['🇨🇺', 'Cuba'], UY: ['🇺🇾', 'Uruguay'], EC: ['🇪🇨', 'Ecuador'], BO: ['🇧🇴', 'Bolivia'], PY: ['🇵🇾', 'Paraguay'], CR: ['🇨🇷', 'Costa Rica'], DO: ['🇩🇴', 'Rep. Dominicana'], GT: ['🇬🇹', 'Guatemala'], HN: ['🇭🇳', 'Honduras'], NI: ['🇳🇮', 'Nicaragua'], PA: ['🇵🇦', 'Panamá'], PR: ['🇵🇷', 'Puerto Rico'], SV: ['🇸🇻', 'El Salvador'], GB: ['🇬🇧', 'Reino Unido'], AU: ['🇦🇺', 'Australia'], IN: ['🇮🇳', 'India'], IE: ['🇮🇪', 'Irlanda'], ZA: ['🇿🇦', 'Sudáfrica'], CA: ['🇨🇦', 'Canadá'], NZ: ['🇳🇿', 'Nueva Zelanda'] };
@@ -1756,7 +1996,7 @@ function renderDictionary() {
     <h1 class="page-title rise" style="--i:0">Diccionario</h1>
     <p class="page-sub rise" style="--i:1">${state.words.length} ${state.words.length === 1 ? 'palabra guardada' : 'palabras guardadas'} en tu diccionario personal</p>
     <form class="search rise" style="--i:2" data-search>
-      ${IC.dict}<input name="q" placeholder="Busca cualquier palabra…" autocomplete="off" enterkeyhint="search" aria-label="Palabra">
+      ${IC.search}<input name="q" placeholder="Busca cualquier palabra…" autocomplete="off" enterkeyhint="search" aria-label="Palabra">
       <button class="search-btn" type="submit">Buscar</button>
     </form>
     <div class="word-list">${list.length ? list.map((w, i) => `
@@ -1846,8 +2086,8 @@ function renderProfile() {
   $('[data-reset]').onclick = async () => {
     if (await confirmSheet('¿Borrar todo?', 'Se eliminarán tus documentos, palabras, estadísticas y medallas de este dispositivo.', 'Borrar todo')) {
       await resetAll();
-      location.hash = '#/';
-      location.reload();
+      location.replace(location.pathname + '#/');
+      setTimeout(() => location.reload(), 50);
     }
   };
 }

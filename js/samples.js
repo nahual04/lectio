@@ -6,7 +6,7 @@ export const SAMPLES = [
     lang: 'es',
     paras: [
       'Hola, soy Ulises, el búho de Lectio. Mi trabajo es leer contigo. Tú eliges un documento, presionas el botón de reproducir y yo leo en voz alta mientras marco cada palabra en la pantalla.',
-      'Puedes cargar archivos PDF o pegar el enlace de un artículo desde la pantalla de inicio. Todo lo que subas se guarda en tu biblioteca, y puedes ordenarlo en carpetas de colores.',
+      'Puedes subir archivos (PDF, Word, Excel, imágenes y más) o pegar el enlace de un artículo desde la pantalla de inicio. Todo lo que subas se guarda en tu biblioteca, y puedes ordenarlo en carpetas de colores.',
       'Si encuentras una palabra que no conoces, mantenla presionada. Aparecerá su significado y podrás guardarla en tu diccionario personal para repasarla después.',
       'Cuando cierres un documento, recordaré la última palabra que leímos. En la pantalla de inicio verás la sección continúa donde lo dejaste, con el avance de cada archivo.',
       'Leer un poco todos los días hace una gran diferencia. Por cada meta que cumplas ganarás medallas, y en tus estadísticas verás cuántas palabras escuchaste, cuánto tiempo leíste y cuántos días seguidos mantuviste tu racha.',

@@ -50,18 +50,26 @@ function load() {
 
 export const state = load();
 
-let timer;
+let timer, wiped = false;
 export function save(now) {
   clearTimeout(timer);
+  if (wiped) return; // tras borrar todo no se vuelve a escribir el estado viejo
   const write = () => localStorage.setItem(KEY, JSON.stringify(state));
   if (now) write(); else timer = setTimeout(write, 250);
 }
 addEventListener('pagehide', () => save(true));
 
 export async function resetAll() {
+  wiped = true;
+  clearTimeout(timer);
   localStorage.removeItem(KEY);
-  const db = await dbp();
-  await new Promise((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = res; t.onerror = res; });
+  try {
+    const db = await dbp();
+    await new Promise((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = res; t.onerror = res; t.onabort = res; });
+    db.close();
+  } catch {}
+  await new Promise((res) => { const r = indexedDB.deleteDatabase('lectio'); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 1500); });
+  try { for (const k of await caches.keys()) if (!/^lectio-v/.test(k)) await caches.delete(k); } catch {}
 }
 
 export const day = (k = dayKey()) => (state.daily[k] ??= { words: 0, secs: 0 });
