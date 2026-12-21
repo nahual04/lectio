@@ -1,6 +1,6 @@
 // Lectio service worker: app shell offline + caché de fuentes y pdf.js
-const VERSION = 'lectio-v5';
-const SHELL = ['./', './index.html', './css/styles.css?v=4', './js/app.js?v=4', './js/store.js', './js/owl.js', './js/medals.js', './js/samples.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const VERSION = 'lectio-v6';
+const SHELL = ['./', './index.html', './css/styles.css?v=5', './js/app.js?v=5', './js/store.js?v=5', './js/owl.js?v=5', './js/medals.js?v=5', './js/samples.js?v=5', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 const RUNTIME = /fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/;
 
 self.addEventListener('install', (e) => {
