@@ -1,6 +1,6 @@
 // Lectio service worker: app shell offline + caché de fuentes y pdf.js
-const VERSION = 'lectio-v4';
-const SHELL = ['./', './index.html', './css/styles.css', './js/app.js', './js/store.js', './js/owl.js', './js/medals.js', './js/samples.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const VERSION = 'lectio-v5';
+const SHELL = ['./', './index.html', './css/styles.css?v=4', './js/app.js?v=4', './js/store.js', './js/owl.js', './js/medals.js', './js/samples.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 const RUNTIME = /fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/;
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   if (url.origin === location.origin) {
     // red primero para tener siempre la última versión; caché si no hay conexión
-    e.respondWith(fetch(request).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(request, copy)); return r; }).catch(() => caches.match(request).then((r) => r || caches.match('./index.html'))));
+    e.respondWith(fetch(request, { cache: "no-cache" }).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(request, copy)); return r; }).catch(() => caches.match(request).then((r) => r || caches.match('./index.html'))));
   } else if (RUNTIME.test(url.hostname)) {
     e.respondWith(caches.match(request).then((hit) => {
       const net = fetch(request).then((r) => { if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(request, copy)); } return r; });
