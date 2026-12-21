@@ -927,3 +927,18 @@ img, svg, video, canvas { max-width: 100%; }
 .rd-find > button, .rd-find [data-fc] { flex: none; }
 @media (max-width: 380px) { .rd-find { gap: 2px; padding-left: 10px; padding-right: 6px; } .rd-find > button { width: 30px; } .rd-find [data-fc] { font-size: 11px; } }
 @media (max-width: 380px) { .card-head { gap: 6px; } .card-head b { font-size: 17px; } .card-head select, .card-head .sel { font-size: 15px; } }
+
+/* ================================================================ v9 */
+/* sin zoom con doble toque */
+html, body { touch-action: manipulation; }
+/* biblioteca: las hojas no asoman por debajo de la carpeta durante la animación */
+.f-papers { clip-path: inset(-60% -30% 0 -30%); }
+.paper { z-index: calc(5 - var(--k)); }
+/* subir archivo y enlace en la misma línea */
+.lib-actions { flex-wrap: nowrap; }
+.lib-actions .chip { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 10px; white-space: nowrap; font-size: clamp(12.5px, 3.7vw, 14px); }
+.lib-actions .chip svg { flex: none; }
+@media (min-width: 1024px) { .lib-actions .chip { flex: 0 1 auto; padding: 0 18px; } }
+/* páginas iguales al original: la página puede desplazarse si es larga */
+.reader.src-paged .rd-pager { position: sticky; bottom: calc(var(--plh, 150px) + 18px + var(--safe-b)); z-index: 5; background: linear-gradient(transparent, var(--bg) 40%); padding: 18px 0 6px; margin: 0; }
+@media (min-width: 1024px) { .reader.src-paged .rd-pager { bottom: calc(var(--plh, 150px) + 22px); } }
